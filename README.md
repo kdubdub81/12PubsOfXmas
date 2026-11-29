@@ -1,2 +1,55 @@
-# 12PubsOfXmas
-12PubsOfXmas Pub Crawl!
+# 12 Pubs of Xmas
+
+- `index.html` — what everyone opens. They tap their name, pick their partner, see each pub's challenge once it's unlocked, judge each other's challenges, answer quiz questions, and check the scoreboard.
+- `admin.html` — your control panel (PIN protected). Unlock pubs, edit challenges, run the quiz, see scores.
+
+## 1. Create the Firebase database (about 5 minutes, free)
+
+1. Go to https://console.firebase.google.com and sign in with a Google account.
+2. **Create a project** → give it a name (e.g. `pubcrawl`) → you can turn Google Analytics off → Create.
+3. Left menu → **Build → Realtime Database** → **Create database** → pick a location (Singapore is closest to Sydney) → choose **Start in locked mode** → Enable.
+4. On the database page, open the **Rules** tab, delete what's there, paste in everything from `database.rules.json`, and click **Publish**.
+5. Click the ⚙️ gear (top left) → **Project settings** → scroll to **Your apps** → click the **</>** (Web) icon → give it a nickname → **Register app**. Don't turn on Firebase Hosting.
+6. It shows a `firebaseConfig = { ... }` block. Copy those values into `config.js`, replacing the `PASTE_ME` lines. Check that `databaseURL` is included. If it's missing, copy the URL shown at the top of the Realtime Database page.
+
+## 2. Edit `config.js`
+
+- `CRAWL_NAME` — the title at the top of the site.
+- `ADMIN_PIN` — change it from 1234.
+- `DEFAULT_PUBS` — pub names and challenges. You can also edit these from the admin page on the night.
+
+Quiz questions are in `questions.js`.
+
+## 3. Put it on GitHub Pages
+
+1. The files go in the `12PubsOfXmas` repository (Public, so GitHub Pages is free).
+2. Repo **Settings → Pages** → Source: *Deploy from a branch* → Branch: `main`, folder `/ (root)` → Save.
+3. After a minute the site is at `https://kdubdub81.github.io/12PubsOfXmas/`.
+   - Players: `https://kdubdub81.github.io/12PubsOfXmas/`
+   - You: `https://kdubdub81.github.io/12PubsOfXmas/admin.html`
+
+## 4. Before the night
+
+1. Open the admin page, enter the PIN, and tap **Load the 12 pubs**.
+2. Edit each pub's name and challenge. Pubs 4 and 9 are set up as quiz rounds 1 and 2. Change which pubs run the quizzes with **Edit → Type**.
+3. Do a test run with a couple of phones, then go to **Players → Remove everyone** and **Reset scores**. Pub names and challenges are kept, and every pub is re-locked.
+
+## On the night
+
+- **First pub:** Players tab → type each person's name as they arrive and press **Add**. Once everyone is in, copy the link and send it to the group.
+- **Guests:** open the link → tap their own name (the phone remembers it) → pick their partner, or **No partner :-(**. Picking a partner links both people, so the partner skips that step. You can also set or fix partners from the admin Players tab.
+- **Witnessing:** once a pub is unlocked, each player can open **Witness challenges** and mark another person ✅ Done (+500) or ❌ Failed (−500).
+  - Each person can only be judged once per pub. The first verdict counts.
+  - You can't judge yourself or your partner.
+  - You can't judge the same person at two consecutive pubs (pub 3 then pub 4). You can judge them again a pub later.
+  - Whoever gave a verdict can **undo** it. The admin can see and clear any verdict from the Pubs tab (▸ Verdicts).
+- **Arrived at a pub:** Pubs tab → **Arrived — unlock**. Everyone's phone shows the challenge and marks it "You are here".
+- **Quiz:** Pubs tab → **Run quiz →** (or open the Quiz tab) → pick the seconds per question → **Start**. Phones switch to a "Quiz time" screen.
+  - Tap **Ask question 1**. Answers close automatically when the timer runs out or when everyone has answered.
+  - Tap **Reveal answer & score**. Everyone sees whether they were right, their points, and who was fastest.
+  - Tap **Next question →** and repeat. When the round is finished, tap **End quiz round**.
+- **Scoring:** a correct answer scores 1,000 points if it's instant, sliding down to 500 at the buzzer. A wrong or missing answer scores 0. The timing comes from Firebase's server clock, so a phone with the wrong time can't cheat.
+- **Manual points (optional):** Players tab → **±** next to a name to add points (or take them away) for any challenge.
+- If someone swaps phones or their browser forgets them, they open the link and tap their name again.
+
+The admin page shows the correct answer, so whoever runs the quiz shouldn't also play it.

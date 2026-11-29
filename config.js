@@ -1,0 +1,35 @@
+// ====== EDIT THESE ======
+
+// Name shown at the top of the site.
+export const CRAWL_NAME = "12 Pubs of Xmas";
+
+// PIN for the admin page (admin.html). Keeps casual snoopers out; it isn't bank-grade security.
+export const ADMIN_PIN = "1234";
+
+// Paste your Firebase web config here (Firebase console → Project settings → Your apps → Web app).
+export const firebaseConfig = {
+  apiKey: "PASTE_ME",
+  authDomain: "PASTE_ME.firebaseapp.com",
+  databaseURL: "https://PASTE_ME-default-rtdb.firebaseio.com",
+  projectId: "PASTE_ME",
+  storageBucket: "PASTE_ME.appspot.com",
+  messagingSenderId: "PASTE_ME",
+  appId: "PASTE_ME",
+};
+
+// Starting list of pubs. You can also edit names and challenges live from the admin page.
+// type: "challenge" or "quiz". For quiz pubs, round = which round in questions.js.
+export const DEFAULT_PUBS = [
+  { name: "Pub 1",  type: "challenge", challenge: "Challenge for pub 1 goes here." },
+  { name: "Pub 2",  type: "challenge", challenge: "Challenge for pub 2 goes here." },
+  { name: "Pub 3",  type: "challenge", challenge: "Challenge for pub 3 goes here." },
+  { name: "Pub 4",  type: "quiz", round: 1, challenge: "Quiz time! Questions will pop up on your phone — fastest correct answer scores the most." },
+  { name: "Pub 5",  type: "challenge", challenge: "Challenge for pub 5 goes here." },
+  { name: "Pub 6",  type: "challenge", challenge: "Challenge for pub 6 goes here." },
+  { name: "Pub 7",  type: "challenge", challenge: "Challenge for pub 7 goes here." },
+  { name: "Pub 8",  type: "challenge", challenge: "Challenge for pub 8 goes here." },
+  { name: "Pub 9",  type: "quiz", round: 2, challenge: "Quiz round two! Phones out." },
+  { name: "Pub 10", type: "challenge", challenge: "Challenge for pub 10 goes here." },
+  { name: "Pub 11", type: "challenge", challenge: "Challenge for pub 11 goes here." },
+  { name: "Pub 12", type: "challenge", challenge: "Challenge for pub 12 goes here." },
+];

@@ -1,0 +1,27 @@
+{
+  "rules": {
+    ".read": true,
+    "pubs":    { ".write": true },
+    "current": { ".write": true },
+    "players": { ".write": true },
+    "points":  { ".write": true },
+    "quiz":    { ".write": true },
+    "quizLog": { ".write": true },
+    "answers": {
+      "$ask": {
+        "$player": {
+          ".write": "!data.exists()",
+          ".validate": "newData.hasChildren(['c', 'at']) && newData.child('at').val() === now"
+        }
+      }
+    },
+    "witness": {
+      "$pub": {
+        "$player": {
+          ".write": "!data.exists() || !newData.exists()",
+          ".validate": "newData.hasChildren(['by', 'r'])"
+        }
+      }
+    }
+  }
+}

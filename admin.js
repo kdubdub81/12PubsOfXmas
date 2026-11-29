@@ -1,0 +1,371 @@
+import * as store from "./store.js";
+import { CRAWL_NAME, ADMIN_PIN, DEFAULT_PUBS } from "./config.js";
+import { ROUNDS } from "./questions.js";
+import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS } from "./common.js";
+
+const $app = document.getElementById("app");
+const S = {
+  pubs: null, players: {}, points: {}, current: null, quiz: null, answers: {}, quizLog: {},
+  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 20, round: Object.keys(ROUNDS)[0], loaded: false,
+};
+let answersUnsub = null, answersKey = null, tick = null, closing = false;
+
+// ---------- PIN gate ----------
+if (localStorage.getItem("crawl_admin") !== ADMIN_PIN) {
+  $app.innerHTML = `<div class="join"><div class="pint">🔑</div><h1>Admin</h1>
+    <form id="pinForm" class="card" style="display:grid;gap:12px;text-align:left">
+      <label for="pin" class="muted">Admin PIN</label>
+      <input id="pin" inputmode="numeric" autocomplete="off" required>
+      <button class="btn block">Enter</button>
+      <p id="pinErr" class="muted hidden" style="color:var(--bad);margin:0">Wrong PIN</p>
+    </form></div>`;
+  document.getElementById("pinForm").onsubmit = (e) => {
+    e.preventDefault();
+    if (document.getElementById("pin").value.trim() === ADMIN_PIN) { localStorage.setItem("crawl_admin", ADMIN_PIN); location.reload(); }
+    else document.getElementById("pinErr").classList.remove("hidden");
+  };
+} else start();
+
+function start() {
+  store.on("pubs", (v) => { S.pubs = v; S.loaded = true; render(); });
+  store.on("players", (v) => { S.players = v || {}; render(); });
+  store.on("points", (v) => { S.points = v || {}; render(); });
+  store.on("current", (v) => { S.current = v; render(); });
+  store.on("quizLog", (v) => { S.quizLog = v || {}; render(); });
+  store.on("witness", (v) => { S.witness = v || {}; render(); });
+  store.on("quiz", (v) => { S.quiz = v; watchAnswers(); render(); });
+  setInterval(autoClose, 250);
+}
+
+function watchAnswers() {
+  const key = S.quiz?.key || null;
+  if (key === answersKey) return;
+  answersUnsub?.(); answersUnsub = null; answersKey = key; S.answers = {};
+  if (key) answersUnsub = store.on(`answers/${key}`, (v) => { S.answers = v || {}; render(); });
+}
+
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
+}
+
+// ---------- render ----------
+function render() {
+  if (!S.loaded) return;
+  if (S.tab === "pubs" && S.editing !== null) return; // don't clobber the edit form
+  clearInterval(tick); tick = null;
+  if (document.activeElement?.id === "addName") S.refocus = true;
+  const body = { pubs: pubsTab, quiz: quizTab, players: playersTab }[S.tab]();
+  const z = S.quiz;
+  $app.innerHTML = `
+    <header class="top"><h1>${esc(CRAWL_NAME)} · Admin</h1>
+      <div class="who"><a href="./" style="color:var(--muted)">Player view ↗</a></div></header>
+    ${body}
+    <nav class="tabs">
+      <button data-tab="pubs" class="${S.tab === "pubs" ? "on" : ""}">Pubs</button>
+      <button data-tab="quiz" class="${S.tab === "quiz" ? "on" : ""}">Quiz${z?.status === "open" ? " 🔴" : ""}</button>
+      <button data-tab="players" class="${S.tab === "players" ? "on" : ""}">Players</button>
+    </nav>`;
+  $app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; S.editing = null; render(); window.scrollTo(0, 0); }));
+  bind();
+}
+
+// ---------- pubs ----------
+function pubsTab() {
+  const pubs = toList(S.pubs);
+  if (!pubs.length) return `<div class="card"><p>No pubs set up yet.</p>
+    <button class="btn" data-act="seed">Load the ${DEFAULT_PUBS.length} pubs from config.js</button></div>`;
+  return `<p class="muted" style="margin-top:0">Tap <b>Arrived</b> when the group gets to a pub — it unlocks that challenge and marks it as "You are here" on everyone's phone.</p>` +
+    pubs.map((p, i) => `
+    <div class="card pub ${S.current === i ? "current" : ""}">
+      <div class="num">${i + 1}</div>
+      <div style="flex:1;min-width:0">
+        <h3>${esc(p.name)}
+          ${p.type === "quiz" ? `<span class="tag quiz">Quiz · round ${esc(p.round)}</span>` : ""}
+          ${p.unlocked ? '<span class="tag">Unlocked</span>' : '<span class="tag">🔒 Locked</span>'}
+          ${S.current === i ? '<span class="tag here">Here</span>' : ""}</h3>
+        <div class="challenge muted">${esc(p.challenge)}</div>
+        <div class="row wrapr" style="margin-top:10px">
+          ${S.current === i && p.unlocked ? "" : `<button class="btn small" data-act="arrive" data-i="${i}">Arrived — unlock</button>`}
+          ${p.unlocked ? `<button class="btn small ghost" data-act="lock" data-i="${i}">Lock</button>` : `<button class="btn small ghost" data-act="unlock" data-i="${i}">Unlock only</button>`}
+          <button class="btn small ghost" data-act="edit" data-i="${i}">Edit</button>
+          ${p.type === "quiz" ? `<button class="btn small ghost" data-act="goquiz" data-round="${esc(p.round)}">Run quiz →</button>` : ""}
+        </div>
+        ${p.type !== "quiz" && p.unlocked ? adminWitness(i) : ""}
+      </div>
+    </div>`).join("") +
+    `<div class="row"><button class="btn ghost small" data-act="addpub">+ Add pub</button></div>`;
+}
+
+function adminWitness(i) {
+  const w = S.witness?.[i] || {};
+  const judged = Object.keys(w).length, total = Object.keys(S.players).length;
+  const open = S.openPub === i;
+  const list = open ? Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, p]) => {
+    const v = w[id];
+    return `<div class="wrow"><div class="wname">${esc(p.name)}${v ? `<div class="wsub">by ${esc(S.players[v.by]?.name || v.by)}</div>` : ""}</div>
+      ${v ? `<span class="verdict ${v.r}">${v.r === "done" ? "✅ +500" : "❌ −500"}</span>
+        <button class="btn small ghost" data-act="clearw" data-pub="${i}" data-id="${esc(id)}" title="Clear verdict">✕</button>` : `<span class="muted" style="font-size:13px">waiting</span>`}</div>`;
+  }).join("") : "";
+  return `<button class="witness-toggle" data-act="togglew" data-i="${i}">${open ? "▾" : "▸"} Verdicts: ${judged}/${total} judged</button>
+    ${open ? `<div class="wlist">${list}</div>` : ""}`;
+}
+
+function editForm(i) {
+  const p = toList(S.pubs)[i];
+  const rounds = Object.keys(ROUNDS);
+  $app.innerHTML = `<header class="top"><h1>Edit pub ${i + 1}</h1></header>
+    <form id="ef" class="card pubedit">
+      <label class="muted">Pub name</label><input id="ef-name" value="${esc(p.name)}" required>
+      <label class="muted">Type</label>
+      <div class="row">
+        <select id="ef-type"><option value="challenge">Challenge</option><option value="quiz">Quiz</option></select>
+        <select id="ef-round">${rounds.map((r) => `<option value="${r}">Round ${r}</option>`).join("")}</select>
+      </div>
+      <label class="muted">Challenge / instructions (shown when unlocked)</label>
+      <textarea id="ef-ch" rows="5">${esc(p.challenge)}</textarea>
+      <div class="row wrapr" style="margin-top:6px">
+        <button class="btn" type="submit">Save</button>
+        <button class="btn ghost" type="button" id="ef-cancel">Cancel</button>
+        <span class="spacer"></span>
+        <button class="btn danger small" type="button" id="ef-del">Delete pub</button>
+      </div>
+    </form>`;
+  const type = document.getElementById("ef-type"), round = document.getElementById("ef-round");
+  type.value = p.type || "challenge"; round.value = String(p.round || rounds[0]);
+  const sync = () => (round.style.display = type.value === "quiz" ? "" : "none"); sync(); type.onchange = sync;
+  document.getElementById("ef").onsubmit = async (e) => {
+    e.preventDefault();
+    const np = { ...p, name: document.getElementById("ef-name").value.trim(), type: type.value, challenge: document.getElementById("ef-ch").value };
+    if (np.type === "quiz") np.round = Number(round.value); else delete np.round;
+    await store.set(`pubs/${i}`, np);
+    S.editing = null; toast("Saved"); render();
+  };
+  document.getElementById("ef-cancel").onclick = () => { S.editing = null; render(); };
+  document.getElementById("ef-del").onclick = async () => {
+    if (!confirm(`Delete "${p.name}"?`)) return;
+    const list = toList(S.pubs).filter((_, j) => j !== i);
+    await store.set("pubs", list);
+    if (S.current === i) await store.remove("current");
+    else if (S.current > i) await store.set("current", S.current - 1);
+    S.editing = null; render();
+  };
+}
+
+// ---------- quiz ----------
+function quizTab() {
+  const z = S.quiz;
+  const roundOpts = Object.entries(ROUNDS).map(([r, R]) => `<option value="${r}" ${String(S.round) === r ? "selected" : ""}>${esc(R.title)} (${R.questions.length} Qs)</option>`).join("");
+  if (!z) {
+    return `<div class="card"><h2 style="margin-top:0">Start a quiz round</h2>
+      <p class="muted">Starting a round puts a "Quiz time" screen on everyone's phone. Then ask the questions one by one.</p>
+      <div class="row"><select id="roundSel">${roundOpts}</select><button class="btn" data-act="startround">Start</button></div>
+      <div class="row" style="margin-top:10px"><label class="muted" style="font-size:14px">Seconds per question</label>
+        <select id="durSel" style="width:auto">${[10, 15, 20, 30, 45].map((d) => `<option ${S.duration === d ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>`;
+  }
+  const R = ROUNDS[z.round];
+  const nPlayers = Object.keys(S.players).length;
+  const nAns = Object.keys(S.answers).length;
+  const pill = { lobby: "Waiting to start", open: "Answers open", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
+  const live = z.status !== "lobby" ? `
+    <div class="card">
+      <div class="row"><span class="pill ${z.status}">${pill}</span><span class="spacer"></span><span class="muted">Q${z.q + 1} of ${z.total}</span></div>
+      <h3 style="margin:12px 0 6px">${esc(z.question)}</h3>
+      <div class="muted" style="font-size:14px">Answer: <b style="color:var(--good)">${LETTERS[R.questions[z.q].a]} — ${esc(R.questions[z.q].o[R.questions[z.q].a])}</b></div>
+      <div class="row" style="margin-top:12px;gap:24px">
+        <div><div class="stat">${nAns}/${nPlayers}</div><div class="muted">answered</div></div>
+        ${z.status === "open" ? `<div><div class="stat" id="adm-secs">–</div><div class="muted">seconds left</div></div>` : ""}
+      </div>
+      <div class="row wrapr" style="margin-top:12px">
+        ${z.status === "open" ? `<button class="btn danger" data-act="close">Close answers now</button>` : ""}
+        ${z.status === "closed" ? `<button class="btn" data-act="reveal">Reveal answer &amp; score</button>` : ""}
+        ${z.status === "revealed" && z.q + 1 < z.total ? `<button class="btn" data-act="ask" data-q="${z.q + 1}">Next question →</button>` : ""}
+      </div>
+      ${z.status === "revealed" ? resultsTable(z) : ""}
+    </div>` : `<div class="card"><span class="pill">Waiting to start</span><p class="muted">Everyone's phone shows "Quiz time". Ask question 1 when ready.</p>
+      <button class="btn" data-act="ask" data-q="0">Ask question 1 →</button></div>`;
+
+  return `<div class="row" style="margin-bottom:10px"><h2 style="margin:0">${esc(R.title)}</h2><span class="spacer"></span>
+      <label class="muted" style="font-size:14px">Timer</label>
+      <select id="durSel" style="width:auto">${[10, 15, 20, 30, 45].map((d) => `<option ${S.duration === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
+    ${live}
+    <h2>Questions</h2>
+    <div class="qlist">${R.questions.map((q, i) => {
+      const done = S.quizLog[`r${z.round}q${i}`], isLive = z.q === i && z.status !== "lobby";
+      return `<div class="qitem ${done ? "done" : ""} ${isLive ? "live" : ""}">
+        <div class="t"><b>${i + 1}.</b> ${esc(q.q)}</div>
+        ${z.status === "open" ? "" : `<button class="btn small ${done ? "ghost" : ""}" data-act="ask" data-q="${i}">${done ? "Re-ask" : "Ask"}</button>`}
+      </div>`;
+    }).join("")}</div>
+    <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="endquiz">End quiz round</button>
+      <span class="muted" style="font-size:13px">Players go back to the pub list. Points are kept.</span></div>`;
+}
+
+function resultsTable(z) {
+  const rows = Object.entries(z.results || {}).map(([id, r]) => ({ name: S.players[id]?.name || id, ...r }))
+    .sort((a, b) => b.pts - a.pts || a.ms - b.ms);
+  if (!rows.length) return `<p class="muted">Nobody answered.</p>`;
+  return `<div style="margin-top:12px">${rows.map((r) => `
+    <div class="score"><div class="rank">${r.pts ? "✅" : "❌"}</div><div class="name">${esc(r.name)} <span class="muted">· ${LETTERS[r.c]} · ${(r.ms / 1000).toFixed(1)}s</span></div><div class="pts">${r.pts ? "+" + r.pts : "0"}</div></div>`).join("")}</div>`;
+}
+
+async function ask(i) {
+  const z = S.quiz, R = ROUNDS[z.round], q = R.questions[i], qid = `r${z.round}q${i}`;
+  const key = `${qid}-${Date.now().toString(36)}`; // answers live under a fresh key for every ask
+  const upd = {};
+  if (S.quizLog[qid]) {
+    if (!confirm("This question was already asked. Re-ask it? Points from the first time are wiped.")) return;
+    upd[`quizLog/${qid}`] = null;
+    Object.keys(S.points).forEach((pid) => { if (S.points[pid]?.[qid] !== undefined) upd[`points/${pid}/${qid}`] = null; });
+  }
+  upd.quiz = { round: z.round, title: R.title, total: R.questions.length, status: "open", q: i, qid, key,
+    question: q.q, options: q.o, duration: S.duration, openedAt: store.TS };
+  await store.update("/", upd);
+}
+
+function autoClose() {
+  const z = S.quiz;
+  if (!z || z.status !== "open" || closing) return;
+  const left = z.openedAt + z.duration * 1000 - store.serverNow();
+  const el = document.getElementById("adm-secs"); if (el) el.textContent = Math.max(0, Math.ceil(left / 1000));
+  const n = Object.keys(S.players).length;
+  const everyone = n > 0 && Object.keys(S.answers).length >= n;
+  if (left < -300 || everyone) { closing = true; store.set("quiz/status", "closed").finally(() => (closing = false)); }
+}
+
+async function reveal() {
+  const z = S.quiz, R = ROUNDS[z.round], correct = R.questions[z.q].a, limit = z.duration * 1000 + 1500;
+  const results = {}, upd = {};
+  let fastest = null;
+  for (const [pid, a] of Object.entries(S.answers)) {
+    const ms = Math.max(0, (a.at || 0) - z.openedAt);
+    const ok = a.c === correct && ms <= limit;
+    const pts = ok ? pointsFor(ms, z.duration * 1000) : 0;
+    results[pid] = { c: a.c, ms, pts };
+    upd[`points/${pid}/${z.qid}`] = pts || null;
+    if (ok && (!fastest || ms < fastest.ms)) fastest = { name: S.players[pid]?.name || pid, ms };
+  }
+  Object.assign(upd, {
+    "quiz/status": "revealed", "quiz/answer": correct, "quiz/results": results, "quiz/fastest": fastest, [`quizLog/${z.qid}`]: true,
+  });
+  await store.update("/", upd);
+}
+
+// ---------- players ----------
+function playersTab() {
+  const rows = scoreboard(S.players, S.points);
+  const link = new URL("./", location.href).href;
+  const sorted = Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const partnerSel = (id, p) => `<select data-partner="${esc(id)}" style="width:auto;max-width:140px;padding:6px 8px;font-size:14px">
+      <option value="">— not chosen —</option><option value="none" ${p.partner === "none" ? "selected" : ""}>No partner</option>
+      ${sorted.filter(([o]) => o !== id).map(([o, op]) => `<option value="${esc(o)}" ${p.partner === o ? "selected" : ""}>💑 ${esc(op.name)}</option>`).join("")}
+    </select>`;
+  return `<div class="card">
+      <h2 style="margin-top:0">Add people as they arrive</h2>
+      <form id="addForm" class="row"><input id="addName" placeholder="Name" maxlength="24" autocomplete="off" value="${esc(S.addName)}">
+        <button class="btn">Add</button></form>
+      <p id="addErr" class="hidden" style="color:var(--bad);margin:8px 0 0"></p>
+    </div>
+    <div class="card"><div class="muted" style="font-size:14px">Link for everyone (share once all names are in)</div>
+      <div class="row" style="margin-top:6px"><input readonly value="${esc(link)}" id="linkBox"><button class="btn small" data-act="copy">Copy</button></div></div>
+    <h2>People · ${sorted.length}</h2>
+    <div class="card" style="padding:0;overflow:hidden">${sorted.length ? sorted.map(([id, p]) => `
+      <div class="score"><div class="name">${esc(p.name)}</div>${partnerSel(id, p)}
+        <button class="btn small ghost" data-act="kick" data-id="${esc(id)}" title="Remove">✕</button></div>`).join("")
+      : `<p class="muted" style="padding:14px;margin:0">No one yet. Add names above.</p>`}</div>
+    <h2>Scoreboard</h2>
+    <div class="card" style="padding:0;overflow:hidden">${rows.length ? rows.map((r) => `
+      <div class="score"><div class="rank">${medal(r.rank)}</div><div class="name">${esc(r.name)}</div><div class="pts">${r.total.toLocaleString()}</div>
+        <button class="btn small ghost" data-act="adjust" data-id="${esc(r.id)}" title="Add or remove points">±</button></div>`).join("")
+      : `<p class="muted" style="padding:14px;margin:0">—</p>`}</div>
+    <h2>Danger zone</h2>
+    <div class="card"><p class="muted" style="margin-top:0"><b>Reset scores</b> wipes all points, verdicts and quiz answers and re-locks every pub. People and partners stay.</p>
+      <div class="row wrapr"><button class="btn danger" data-act="reset">Reset scores</button>
+      <button class="btn ghost small" data-act="wipepeople">Remove everyone</button>
+      <button class="btn ghost small" data-act="logout">Log out of admin</button></div></div>`;
+}
+
+async function addPerson(name) {
+  const err = document.getElementById("addErr");
+  name = name.trim().replace(/\s+/g, " ");
+  const id = slug(name);
+  if (!id) return;
+  if (S.players[id]) { err.textContent = `${S.players[id].name} is already on the list.`; err.classList.remove("hidden"); return; }
+  S.addName = ""; S.refocus = true;
+  await store.set(`players/${id}`, { name });
+  toast(`Added ${name}`);
+}
+
+async function setPartner(id, pid) {
+  const upd = {}, players = S.players;
+  const unlink = (x) => { const o = players[x]?.partner; if (o && o !== "none" && players[o]?.partner === x) upd[`players/${o}/partner`] = null; };
+  unlink(id);
+  upd[`players/${id}/partner`] = pid || null;
+  if (pid && pid !== "none") { unlink(pid); upd[`players/${pid}/partner`] = id; }
+  await store.update("/", upd);
+}
+
+// ---------- actions ----------
+function bind() {
+  const sel = document.getElementById("durSel"); if (sel) sel.onchange = () => (S.duration = Number(sel.value));
+  const rs = document.getElementById("roundSel"); if (rs) rs.onchange = () => (S.round = rs.value);
+  const add = document.getElementById("addName");
+  if (add) {
+    add.oninput = () => (S.addName = add.value);
+    if (S.refocus) { S.refocus = false; add.focus(); add.setSelectionRange(add.value.length, add.value.length); }
+    document.getElementById("addForm").onsubmit = (e) => { e.preventDefault(); addPerson(add.value); };
+  }
+  $app.querySelectorAll("[data-partner]").forEach((sel) => (sel.onchange = () => setPartner(sel.dataset.partner, sel.value)));
+  $app.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(b.dataset.act, b.dataset)));
+}
+
+async function act(a, d) {
+  const i = Number(d.i);
+  const pubs = toList(S.pubs);
+  switch (a) {
+    case "seed": await store.set("pubs", DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false }))); break;
+    case "arrive": await store.update("/", { [`pubs/${i}/unlocked`]: true, current: i }); toast(`Unlocked ${pubs[i].name}`); break;
+    case "unlock": await store.set(`pubs/${i}/unlocked`, true); break;
+    case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;
+    case "edit": S.editing = i; editForm(i); break;
+    case "addpub": await store.set(`pubs/${pubs.length}`, { name: `Pub ${pubs.length + 1}`, type: "challenge", challenge: "", unlocked: false }); break;
+    case "goquiz": S.round = d.round; S.tab = "quiz"; render(); break;
+    case "startround": {
+      const R = ROUNDS[S.round];
+      await store.set("quiz", { round: Number(S.round), title: R.title, total: R.questions.length, status: "lobby" }); break;
+    }
+    case "ask": await ask(Number(d.q)); break;
+    case "close": await store.set("quiz/status", "closed"); break;
+    case "reveal": await reveal(); break;
+    case "endquiz": if (confirm("End this quiz round?")) await store.remove("quiz"); break;
+    case "copy": navigator.clipboard?.writeText(document.getElementById("linkBox").value).then(() => toast("Link copied")); break;
+    case "adjust": {
+      const n = Number(prompt(`Points for ${S.players[d.id]?.name} (use a minus sign to take points away):`, "100"));
+      if (n) await store.set(`points/${d.id}/manual_${Date.now()}`, Math.round(n));
+      break;
+    }
+    case "kick": {
+      const p = S.players[d.id];
+      if (!confirm(`Remove ${p?.name}? Their points are removed too.`)) return;
+      const upd = { [`players/${d.id}`]: null, [`points/${d.id}`]: null };
+      if (p?.partner && p.partner !== "none" && S.players[p.partner]) upd[`players/${p.partner}/partner`] = null;
+      await store.update("/", upd); break;
+    }
+    case "reset": {
+      if (prompt('Type RESET to wipe all scores and re-lock the pubs') !== "RESET") return;
+      const upd = { points: null, witness: null, quiz: null, quizLog: null, current: null };
+      pubs.forEach((_, j) => (upd[`pubs/${j}/unlocked`] = false));
+      await store.update("/", upd); toast("Scores reset"); break;
+    }
+    case "wipepeople":
+      if (prompt('Type REMOVE to delete everyone (and their points)') !== "REMOVE") return;
+      await store.update("/", { players: null, points: null, witness: null }); toast("Everyone removed"); break;
+    case "togglew": S.openPub = S.openPub === i ? null : i; render(); break;
+    case "clearw": {
+      const pub = Number(d.pub);
+      if (!confirm(`Clear the verdict for ${S.players[d.id]?.name || d.id} at this pub?`)) return;
+      await store.update("/", { [`witness/${pub}/${d.id}`]: null, [`points/${d.id}/w${pub}`]: null }); break;
+    }
+    case "logout": localStorage.removeItem("crawl_admin"); location.reload(); break;
+  }
+}

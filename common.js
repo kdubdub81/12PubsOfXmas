@@ -1,0 +1,43 @@
+export const LETTERS = ["A", "B", "C", "D"];
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export const slug = (name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+
+export const toList = (obj) => (Array.isArray(obj) ? obj : Object.values(obj || {}));
+
+// Fastest-finger points: correct answers score 1000 at 0 s, sliding to 500 at the buzzer.
+export function pointsFor(ms, durationMs) {
+  const frac = Math.min(Math.max(ms / durationMs, 0), 1);
+  return Math.round(1000 - 500 * frac);
+}
+
+// Builds the ranked scoreboard: [{id, name, total, rank}]
+export function scoreboard(players, points) {
+  const rows = Object.entries(players || {}).map(([id, p]) => {
+    const pts = points?.[id] || {};
+    const total = Object.values(pts).reduce((a, b) => a + (Number(b) || 0), 0);
+    return { id, name: p.name, total };
+  });
+  rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  let rank = 0, prev = null;
+  rows.forEach((r, i) => { if (r.total !== prev) { rank = i + 1; prev = r.total; } r.rank = rank; });
+  return rows;
+}
+
+export const medal = (rank) => ({ 1: "🥇", 2: "🥈", 3: "🥉" }[rank] || rank);
+
+export const WITNESS_POINTS = 500;
+
+// Is player `me` allowed to judge `target`'s challenge at pub `pub`?
+// witness = { [pubIndex]: { [targetId]: { by, r } } }
+export function witnessCheck(me, target, pub, players, witness) {
+  if (me === target) return { ok: false, why: "That's you" };
+  const mp = players?.[me]?.partner, tp = players?.[target]?.partner;
+  if (mp === target || tp === me) return { ok: false, why: "Your partner — someone else must judge" };
+  const done = witness?.[pub]?.[target];
+  if (done) return { ok: false, done };
+  if (witness?.[pub - 1]?.[target]?.by === me) return { ok: false, why: "You judged them at the last pub" };
+  return { ok: true };
+}
