@@ -8,13 +8,13 @@ export const ADMIN_PIN = "1234";
 
 // Paste your Firebase web config here (Firebase console → Project settings → Your apps → Web app).
 export const firebaseConfig = {
-  apiKey: "PASTE_ME",
-  authDomain: "PASTE_ME.firebaseapp.com",
-  databaseURL: "https://PASTE_ME-default-rtdb.firebaseio.com",
-  projectId: "PASTE_ME",
-  storageBucket: "PASTE_ME.appspot.com",
-  messagingSenderId: "PASTE_ME",
-  appId: "PASTE_ME",
+  apiKey: "AIzaSyAx16i7DQNZV9Bz_laUVKT9hGxdV_tK1Og",
+  authDomain: "pubsofxmas-9461b.firebaseapp.com",
+  databaseURL: "https://pubsofxmas-9461b-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pubsofxmas-9461b",
+  storageBucket: "pubsofxmas-9461b.firebasestorage.app",
+  messagingSenderId: "693193581665",
+  appId: "1:693193581665:web:380969363e8e2b4845f620",
 };
 
 // Starting list of pubs. You can also edit names and challenges live from the admin page.
