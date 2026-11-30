@@ -8,6 +8,18 @@ const S = {
   pubs: null, players: {}, points: {}, current: null, quiz: null, answers: {}, quizLog: {},
   tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 10, orderDuration: 180, round: Object.keys(ROUNDS)[0], loaded: false,
 };
+// Quiz rounds: questions.js is the starting point; edits made on the Quiz tab are saved in the
+// database at quizLog/rounds/{round} and take over. (quizLog is used because the database rules already allow it.)
+function allRounds() {
+  const edits = S.quizLog?.rounds || {};
+  return Object.fromEntries(Object.entries(ROUNDS).map(([k, R]) => {
+    const e = edits[k];
+    if (R.type === "order" || !e) return [k, R];
+    const questions = toList(e.questions).filter(Boolean).map((q) => ({ q: q.q, o: toList(q.o), a: Number(q.a) }));
+    return [k, { ...R, title: e.title || R.title, questions, edited: true }];
+  }));
+}
+
 let answersUnsub = null, answersKey = null, tick = null, closing = false;
 
 // ---------- PIN gate ----------
@@ -55,9 +67,10 @@ function toast(msg) {
 }
 
 // ---------- render ----------
-function render() {
+function render(force = false) {
   if (!S.loaded) return;
   if (S.tab === "pubs" && S.editing !== null) return; // don't clobber the edit form
+  if (S.tab === "quiz" && S.qedit && !force) return;   // nor the question editor
   clearInterval(tick); tick = null;
   if (document.activeElement?.id === "addName") S.refocus = true;
   const body = { pubs: pubsTab, quiz: quizTab, players: playersTab }[S.tab]();
@@ -71,7 +84,10 @@ function render() {
       <button data-tab="quiz" class="${S.tab === "quiz" ? "on" : ""}">Quiz${z?.status === "open" ? " 🔴" : ""}</button>
       <button data-tab="players" class="${S.tab === "players" ? "on" : ""}">Players</button>
     </nav>`;
-  $app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; S.editing = null; render(); window.scrollTo(0, 0); }));
+  $app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => {
+    if (S.qedit && b.dataset.tab !== "quiz") { if (!confirm("Leave the question editor? Unsaved changes are lost.")) return; S.qedit = null; }
+    S.tab = b.dataset.tab; S.editing = null; render(true); window.scrollTo(0, 0);
+  }));
   bind();
 }
 
@@ -175,15 +191,21 @@ function editForm(i) {
 // ---------- quiz ----------
 function quizTab() {
   const z = S.quiz;
-  const roundOpts = Object.entries(ROUNDS).map(([r, R]) => `<option value="${r}" ${String(S.round) === r ? "selected" : ""}>${esc(R.title)} (${R.type === "order" ? "put the pubs in order" : `${R.questions.length} Qs`})</option>`).join("");
+  const roundOpts = Object.entries(allRounds()).map(([r, R]) => `<option value="${r}" ${String(S.round) === r ? "selected" : ""}>${esc(R.title)} (${R.type === "order" ? "put the pubs in order" : `${R.questions.length} Qs`})</option>`).join("");
+  if (S.qedit && !z) return questionEditor();
   if (!z) {
+    const editable = Object.entries(allRounds()).filter(([, R]) => R.type !== "order");
+    const editCards = editable.map(([r, R]) => `<div class="card"><div class="row"><div style="flex:1"><b>${esc(R.title)}</b>
+        <div class="muted" style="font-size:14px">${R.questions.length} questions${R.edited ? " · edited" : ""}</div></div>
+        <button class="btn small" data-act="qedit" data-r="${r}">✏️ Edit questions</button></div></div>`).join("");
     return `<div class="card"><h2 style="margin-top:0">Start a quiz round</h2>
       <p class="muted">Starting a round puts a "Quiz time" screen on everyone's phone. Then ask the questions one by one.</p>
       <div class="row"><select id="roundSel">${roundOpts}</select><button class="btn" data-act="startround">Start</button></div>
       <div class="row" style="margin-top:10px"><label class="muted" style="font-size:14px">Seconds per question</label>
-        <select id="durSel" style="width:auto">${[10, 15, 20, 30, 45].map((d) => `<option ${S.duration === d ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>`;
+        <select id="durSel" style="width:auto">${[10, 15, 20, 30, 45].map((d) => `<option ${S.duration === d ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>
+      <h2>Questions</h2>${editCards}`;
   }
-  const R = ROUNDS[z.round];
+  const R = allRounds()[z.round];
   if (z.type === "order") return orderTab(z, R);
   const nPlayers = Object.keys(S.players).length;
   const nAns = Object.keys(S.answers).length;
@@ -231,7 +253,7 @@ function resultsTable(z) {
 }
 
 async function ask(i) {
-  const z = S.quiz, R = ROUNDS[z.round], q = R.questions[i], qid = `r${z.round}q${i}`;
+  const z = S.quiz, R = allRounds()[z.round], q = R.questions[i], qid = `r${z.round}q${i}`;
   const key = `${qid}-${Date.now().toString(36)}`; // answers live under a fresh key for every ask
   const upd = {};
   if (S.quizLog[qid]) {
@@ -347,7 +369,7 @@ async function revealOrder() {
 }
 
 async function reveal() {
-  const z = S.quiz, R = ROUNDS[z.round], correct = R.questions[z.q].a, limit = z.duration * 1000 + 1500;
+  const z = S.quiz, R = allRounds()[z.round], correct = R.questions[z.q].a, limit = z.duration * 1000 + 1500;
   const results = {}, upd = {};
   let fastest = null;
   for (const [pid, a] of Object.entries(S.answers)) {
@@ -488,6 +510,78 @@ async function setReal(i, value) {
   await store.set(`pubs/${i}/real`, v || null);
 }
 
+// ---------- question editor ----------
+function questionEditor() {
+  const d = S.qedit;
+  return `<div class="row" style="margin-bottom:10px"><h2 style="margin:0">Edit questions</h2></div>
+    <div class="card"><label class="muted" for="qe-title">Round title</label><input id="qe-title" value="${esc(d.title)}" maxlength="40"></div>
+    <p class="muted" style="font-size:14px">Type each question and its four answers, then tick the correct one. Guests see A, B, C, D in this order.</p>
+    ${d.questions.map((q, k) => `<div class="card qed" data-qi="${k}">
+      <div class="row"><b>Question ${k + 1}</b><span class="spacer"></span>
+        <button type="button" class="btn small ghost" data-act="qup" data-k="${k}" ${k ? "" : "disabled"} title="Move up">↑</button>
+        <button type="button" class="btn small ghost" data-act="qdown" data-k="${k}" ${k < d.questions.length - 1 ? "" : "disabled"} title="Move down">↓</button>
+        <button type="button" class="btn small ghost" data-act="qdel" data-k="${k}" title="Delete question">✕</button></div>
+      <textarea class="qe-q" rows="2" placeholder="Question">${esc(q.q)}</textarea>
+      ${[0, 1, 2, 3].map((j) => `<label class="qe-opt ${q.a === j ? "right" : ""}"><input type="radio" name="qe-a${k}" value="${j}" ${q.a === j ? "checked" : ""}>
+        <b>${LETTERS[j]}</b><input class="qe-o" value="${esc(q.o[j] ?? "")}" placeholder="Answer ${LETTERS[j]}"></label>`).join("")}
+    </div>`).join("")}
+    <div class="row wrapr"><button class="btn ghost" data-act="qadd">+ Add question</button></div>
+    <div class="card" style="position:sticky;bottom:84px;z-index:4">
+      <div class="row wrapr"><button class="btn" data-act="qsave">Save questions</button><button class="btn ghost" data-act="qcancel">Cancel</button>
+        <span class="spacer"></span>${d.edited ? `<button class="btn ghost small" data-act="qrestore">Restore originals</button>` : ""}</div>
+      <p id="qe-err" class="hidden" style="color:var(--bad);margin:8px 0 0"></p></div>`;
+}
+
+// Copy what's typed in the editor back into the draft.
+function syncDraft() {
+  const d = S.qedit; if (!d) return;
+  const t = document.getElementById("qe-title"); if (t) d.title = t.value;
+  document.querySelectorAll(".qed").forEach((el) => {
+    const k = Number(el.dataset.qi), q = d.questions[k]; if (!q) return;
+    q.q = el.querySelector(".qe-q").value;
+    q.o = [...el.querySelectorAll(".qe-o")].map((i) => i.value);
+    const r = el.querySelector("input[type=radio]:checked"); q.a = r ? Number(r.value) : -1;
+  });
+}
+
+async function qeditAct(a, d) {
+  const k = Number(d.k);
+  if (a === "qedit") {
+    if (S.quiz) return alert("End the current quiz round before editing questions.");
+    const R = allRounds()[d.r];
+    S.qedit = { round: d.r, title: R.title, edited: !!R.edited, questions: R.questions.map((q) => ({ q: q.q, o: [...q.o], a: q.a })) };
+    render(true); window.scrollTo(0, 0); return;
+  }
+  syncDraft();
+  const Q = S.qedit.questions;
+  if (a === "qadd") { Q.push({ q: "", o: ["", "", "", ""], a: -1 }); render(true); document.querySelector(`.qed[data-qi="${Q.length - 1}"] .qe-q`)?.focus(); return; }
+  if (a === "qdel") { if (!confirm(`Delete question ${k + 1}?`)) return; Q.splice(k, 1); render(true); return; }
+  if (a === "qup" && k > 0) { [Q[k - 1], Q[k]] = [Q[k], Q[k - 1]]; render(true); return; }
+  if (a === "qdown" && k < Q.length - 1) { [Q[k + 1], Q[k]] = [Q[k], Q[k + 1]]; render(true); return; }
+  if (a === "qcancel") { if (!confirm("Discard your changes?")) return; S.qedit = null; render(true); return; }
+  if (a === "qrestore") {
+    if (!confirm("Go back to the original questions from questions.js? Your edits are deleted.")) return;
+    await store.set(`quizLog/rounds/${S.qedit.round}`, null); S.qedit = null; toast("Original questions restored"); render(true); return;
+  }
+  if (a === "qsave") {
+    const err = document.getElementById("qe-err");
+    const bad = (m) => { err.textContent = m; err.classList.remove("hidden"); };
+    if (!Q.length) return bad("Add at least one question.");
+    for (let i = 0; i < Q.length; i++) {
+      const q = Q[i];
+      if (!q.q.trim()) return bad(`Question ${i + 1} has no question text.`);
+      if (q.o.some((o) => !o.trim())) return bad(`Question ${i + 1} needs all four answers filled in.`);
+      if (!(q.a >= 0 && q.a <= 3)) return bad(`Tick the correct answer for question ${i + 1}.`);
+    }
+    if (S.quiz) return bad("A quiz round started while you were editing. End it first, then save.");
+    await store.set(`quizLog/rounds/${S.qedit.round}`, {
+      title: S.qedit.title.trim() || ROUNDS[S.qedit.round].title,
+      questions: Q.map((q) => ({ q: q.q.trim(), o: q.o.map((o) => o.trim()), a: q.a })),
+    });
+    S.qedit = null; toast("Questions saved"); render(true);
+  }
+}
+
 // ---------- final results ----------
 function finaleCard() {
   const f = S.quizLog?.finale;
@@ -527,6 +621,7 @@ async function act(a, d) {
       await store.set(`pubs/${i}/real`, real.trim() || null); break;
     }
     case "openorder": await openOrder(); break;
+    case "qedit": case "qadd": case "qdel": case "qup": case "qdown": case "qcancel": case "qrestore": case "qsave": await qeditAct(a, d); break;
     case "finale": await showFinale(); break;
     case "hidefinale": await store.set("quizLog/finale", null); toast("Results hidden"); break;
     case "unlock": await store.update("/", { [`pubs/${i}/unlocked`]: true, [`pubs/${i}/unlockedAt`]: store.TS }); break;
@@ -535,7 +630,7 @@ async function act(a, d) {
     case "addpub": await store.set(`pubs/${pubs.length}`, { name: `Pub ${pubs.length + 1}`, type: "challenge", witness: "complete", challenge: "", unlocked: false }); break;
     case "goquiz": S.round = d.round; S.tab = "quiz"; render(); break;
     case "startround": {
-      const R = ROUNDS[S.round];
+      const R = allRounds()[S.round];
       if (R.type === "order") await store.set("quiz", { round: Number(S.round), type: "order", title: R.title, status: "lobby" });
       else await store.set("quiz", { round: Number(S.round), title: R.title, total: R.questions.length, status: "lobby" });
       break;
@@ -567,7 +662,8 @@ async function act(a, d) {
     }
     case "resetall": {
       if (!confirm("Are you sure?\n\nThis wipes all people, scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept.")) return;
-      const upd = { players: null, points: null, quiz: null, quizLog: null, current: null };
+      const upd = { players: null, points: null, quiz: null, current: null };
+      Object.keys(S.quizLog || {}).forEach((k) => { if (k !== "rounds") upd[`quizLog/${k}`] = null; }); // keep edited quiz questions
       // Verdicts can only be deleted one by one (the database rules lock each verdict once given).
       Object.entries(S.witness || {}).forEach(([pub, list]) => {
         if (list) Object.keys(list).forEach((pid) => (upd[`witness/${pub}/${pid}`] = null));

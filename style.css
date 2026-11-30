@@ -262,3 +262,11 @@ nav.tabs button { white-space: nowrap; }
 @keyframes finIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 1; transform: translateY(105vh) rotate(540deg); } }
 @media (prefers-reduced-motion: reduce) { .finale * { animation-duration: .01s !important; animation-delay: 0s !important; } .confetti { display: none; } }
+
+/* Question editor */
+.qed { display: grid; gap: 8px; }
+.qe-opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--bg2); border: 1px solid transparent; }
+.qe-opt.right, .qe-opt:has(input[type=radio]:checked) { border-color: var(--good); background: rgba(95,208,138,.12); }
+.qe-opt input[type=radio] { width: 20px; height: 20px; flex: none; accent-color: var(--good); }
+.qe-opt b { width: 16px; }
+.qe-opt .qe-o { flex: 1; padding: 8px 10px; }
