@@ -103,7 +103,7 @@ function pubsTab() {
         ${witnessMode(p) === "none" && p.type !== "quiz" ? `<div class="muted" style="font-size:13px;margin-top:8px">${p.unlocked ? `Active. ${allPenalties(S.players).filter((x) => x.pub === i).length} penalties so far. See the Players tab for the log.` : "Becomes active when unlocked, and stays active for the rest of the night."}</div>` : ""}
       </div>
     </div>`).join("") +
-    `<div class="row"><button class="btn ghost small" data-act="addpub">+ Add pub</button></div>`;
+    `<div class="row"><button class="btn ghost small" data-act="addpub">+ Add pub</button></div>` + finaleCard();
 }
 
 function adminWitness(i) {
@@ -488,6 +488,26 @@ async function setReal(i, value) {
   await store.set(`pubs/${i}/real`, v || null);
 }
 
+// ---------- final results ----------
+function finaleCard() {
+  const f = S.quizLog?.finale;
+  if (f) return `<div class="card finale-card"><h2 style="margin-top:0">🏆 Results are showing</h2>
+      <p class="muted">Everyone's phone is playing the podium. Scores were frozen when you pressed the button.</p>
+      <div class="row wrapr"><button class="btn" data-act="finale">Show again with latest scores</button>
+      <button class="btn ghost" data-act="hidefinale">Hide results</button></div></div>`;
+  return `<div class="card finale-card"><h2 style="margin-top:0">🏆 End of the night</h2>
+      <p class="muted">After the last pub, press this to play the podium on everyone's phones: bronze, silver, gold, and the wooden spoon.</p>
+      <button class="btn block" data-act="finale">🏆 Show results</button></div>`;
+}
+
+async function showFinale() {
+  const rows = scoreboard(S.players, S.points).map(({ id, name, total, rank }) => ({ id, name, total, rank }));
+  if (!rows.length) return alert("No one is on the scoreboard yet.");
+  if (S.quiz && !confirm("A quiz is still on people's screens. End it and show the results?")) return;
+  await store.update("/", { quiz: null, "quizLog/finale": { at: store.TS, rows } });
+  toast("Results are on everyone's phones");
+}
+
 async function act(a, d) {
   const i = Number(d.i);
   const pubs = toList(S.pubs);
@@ -507,6 +527,8 @@ async function act(a, d) {
       await store.set(`pubs/${i}/real`, real.trim() || null); break;
     }
     case "openorder": await openOrder(); break;
+    case "finale": await showFinale(); break;
+    case "hidefinale": await store.set("quizLog/finale", null); toast("Results hidden"); break;
     case "unlock": await store.update("/", { [`pubs/${i}/unlocked`]: true, [`pubs/${i}/unlockedAt`]: store.TS }); break;
     case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;
     case "edit": S.editing = i; editForm(i); break;

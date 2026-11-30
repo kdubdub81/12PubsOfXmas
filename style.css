@@ -218,3 +218,47 @@ nav.tabs button.on { background: var(--gold); color: #1b1404; border-color: var(
 .jbtn:disabled { opacity: .45; }
 nav.tabs button { white-space: nowrap; }
 .tag.wnone { background: #4a3b7a; color: #fff; }
+
+/* Final results podium */
+.finale { position: fixed; inset: 0; z-index: 30; overflow: auto; background: radial-gradient(120% 80% at 50% 0%, #24503a 0%, var(--bg) 60%); padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
+.finale.hidden { display: none; }
+.fin-inner { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; position: relative; z-index: 2; }
+.fin-title { text-align: center; animation: finIn .8s ease-out both; }
+.fin-title .sub { color: var(--muted); font-weight: 700; font-size: 14px; }
+.fin-title h1 { margin: 6px 0 0; font-size: 28px; }
+.podium { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: end; gap: 8px; margin-top: 10px; min-height: 330px; }
+.step { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.step .block { width: 100%; border-radius: 12px 12px 4px 4px; display: grid; place-items: start center; padding-top: 10px;
+  font: 800 34px "Bricolage Grotesque", system-ui, sans-serif; color: rgba(0,0,0,.35); transform-origin: bottom; animation: rise .9s cubic-bezier(.2,.9,.3,1.2) both; }
+.s1 .block { height: 150px; background: linear-gradient(#f3d27a, #c99a2e); animation-delay: 1.0s; }
+.s2 .block { height: 110px; background: linear-gradient(#e3e7ea, #9ea7ad); animation-delay: .8s; }
+.s3 .block { height: 80px;  background: linear-gradient(#e2a873, #a5683a); animation-delay: .6s; }
+.step .who { text-align: center; margin-bottom: 8px; opacity: 0; animation: award .9s cubic-bezier(.2,.9,.3,1.3) both; }
+.s3 .who { animation-delay: 2.2s; }
+.s2 .who { animation-delay: 4.2s; }
+.s1 .who { animation-delay: 6.2s; }
+.step .medal { font-size: 44px; line-height: 1; }
+.s1 .medal { font-size: 58px; filter: drop-shadow(0 0 14px rgba(230,185,76,.8)); }
+.step .nm { font-weight: 800; font-size: 16px; margin-top: 4px; word-break: break-word; }
+.s1 .nm { font-size: 19px; color: var(--gold); }
+.step .nm .me, .spoon .nm .me { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+.step .sc { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.step.empty .who { visibility: hidden; }
+.spoon { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: #3a2a1a; border: 1px solid #6b4a2b;
+  opacity: 0; animation: slideIn .8s cubic-bezier(.2,.9,.3,1.2) 8.4s both; }
+.spoon .sp { font-size: 40px; transform: rotate(-25deg); }
+.spoon .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #d9b88f; font-weight: 800; }
+.spoon .nm { font-weight: 800; font-size: 17px; }
+.spoon .sc { font-size: 13px; color: var(--muted); }
+.fin-me { text-align: center; font-size: 16px; opacity: 0; animation: finIn .8s ease-out 9.4s both; }
+.fin-list { padding: 0; overflow: hidden; opacity: 0; animation: finIn .8s ease-out 9.8s both; }
+.fin-close { opacity: 0; animation: finIn .6s ease-out 10.2s both; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.confetti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; animation-name: fall; animation-timing-function: linear; animation-fill-mode: both; }
+.finale-card { border-color: var(--gold); }
+@keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes award { 0% { opacity: 0; transform: translateY(-120px) scale(.4); } 70% { opacity: 1; transform: translateY(6px) scale(1.08); } 100% { opacity: 1; transform: none; } }
+@keyframes slideIn { from { opacity: 0; transform: translateX(110%); } to { opacity: 1; transform: none; } }
+@keyframes finIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 1; transform: translateY(105vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .finale * { animation-duration: .01s !important; animation-delay: 0s !important; } .confetti { display: none; } }
