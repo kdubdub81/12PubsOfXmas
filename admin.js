@@ -379,9 +379,11 @@ function playersTab() {
         <button class="btn small ghost" data-act="adjust" data-id="${esc(r.id)}" title="Add or remove points">±</button></div>`).join("")
       : `<p class="muted" style="padding:14px;margin:0">—</p>`}</div>
     <h2>Danger zone</h2>
-    <div class="card"><p class="muted" style="margin-top:0"><b>Reset All</b> puts everything back to the start: removes everyone, wipes all points, verdicts and quiz progress, and restores the pubs to the defaults in config.js (all locked).</p>
+    <div class="card"><p class="muted" style="margin-top:0"><b>Reset All</b> wipes all people, scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept.</p>
       <div class="row wrapr"><button class="btn danger" data-act="resetall">Reset All</button>
-      <button class="btn ghost small" data-act="logout">Log out of admin</button></div></div>`;
+      <button class="btn ghost small" data-act="logout">Log out of admin</button></div>
+      <div class="row" style="margin-top:14px"><button class="btn ghost small" data-act="restorepubs" style="font-size:13px;padding:6px 10px">Restore default pubs</button>
+      <span class="muted" style="font-size:12px">Replaces your pub challenges with the originals.</span></div></div>`;
 }
 
 async function addPerson(name) {
@@ -467,13 +469,18 @@ async function act(a, d) {
       await store.update("/", upd); break;
     }
     case "resetall": {
-      if (!confirm("Are you sure?\n\nThis wipes everything: all people, scores, verdicts, quiz progress and real pub names. Pubs go back to the defaults.")) return;
-      await store.update("/", {
-        players: null, points: null, witness: null, quiz: null, quizLog: null, current: null,
-        pubs: DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false })),
-      });
+      if (!confirm("Are you sure?\n\nThis wipes all people, scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept.")) return;
+      const upd = { players: null, points: null, witness: null, quiz: null, quizLog: null, current: null };
+      pubs.forEach((_, j) => { upd[`pubs/${j}/unlocked`] = false; upd[`pubs/${j}/real`] = null; });
+      await store.update("/", upd);
       S.editing = null; S.openPub = null; S.addName = "";
-      toast("Everything reset"); break;
+      toast("Everything reset — pub setup kept"); break;
+    }
+    case "restorepubs": {
+      if (!confirm("Restore the default pubs?\n\nThis replaces all 12 pubs' challenges and settings with the originals from config.js. People and scores aren't touched.")) return;
+      await store.update("/", { pubs: DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false })), current: null });
+      S.editing = null; S.openPub = null;
+      toast("Default pubs restored"); break;
     }
     case "togglew": S.openPub = S.openPub === i ? null : i; render(); break;
     case "clearw": {

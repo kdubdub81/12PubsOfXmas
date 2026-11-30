@@ -32,13 +32,13 @@ Quiz questions are in `questions.js`.
 
 1. Open the admin page, enter the PIN, and tap **Load the 12 pubs**.
 2. Edit each pub's challenge. Pub 4 runs the Ireland quiz (all 20 questions) and Pub 12 runs the final **Name the Pubs** quiz. Change which pubs run them with **Edit → Type**.
-3. Do a test run with a couple of phones, then go to **Players → Reset All**. This removes everyone and wipes all scores, verdicts and quiz progress, and puts the pubs back to the defaults in `config.js` (all locked).
+3. Do a test run with a couple of phones, then go to **Players → Reset All**. This removes everyone and wipes all scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept. (**Restore default pubs** is the small button underneath if you ever want the original placeholder pubs back.)
 
 ## On the night
 
 - **First pub:** Players tab → type each person's name as they arrive and press **Add**. Once everyone is in, copy the link and send it to the group.
 - **Guests:** open the link → tap their own name (the phone remembers it) → pick their partner, or **No partner :-(**. Picking a partner links both people, so the partner skips that step. You can also set or fix partners from the admin Players tab.
-- **Setting challenges:** admin page → **Pubs** tab → **Edit** on a pub. Type the challenge and choose what people witness: **completions** (+500 each) or **failures** (−500 each). Note: **Reset All** puts the pubs back to `config.js`, so anything typed on the admin page is lost on reset.
+- **Setting challenges:** admin page → **Pubs** tab → **Edit** on a pub. Type the challenge and choose what people witness: **completions** (+500 each) or **failures** (−500 each).
 - **Witnessing:** once a pub is unlocked, players open **Witness completions** (or **Witness failures**) under it and tap the person they saw. That one button gives +500 or −500, depending on how the challenge is set up.
   - Each person can only be judged once per pub. The first verdict counts.
   - You can't judge yourself or your partner.
