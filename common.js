@@ -61,10 +61,14 @@ export function allPenalties(players) {
   return out.sort((a, b) => a.at - b.at);
 }
 
+// When the most recent pub was unlocked (server ms). Unlocking a new pub resets everyone's penalty run and cooldown.
+export const lastUnlockAt = (pubs) => Math.max(0, ...(pubs || []).map((p) => (p?.unlocked && typeof p.unlockedAt === "number" ? p.unlockedAt : 0)));
+
 // How many penalties `me` can give right now. { left, until } — until is a server time (ms) when blocked by the cooldown.
-export function penaltyStatus(me, players, now) {
+// Only penalties given since the latest pub unlock (resetAt) count.
+export function penaltyStatus(me, players, now, resetAt = 0) {
   const cool = PENALTY_COOLDOWN_MIN * 60000;
-  const mine = allPenalties(players).filter((x) => x.by === me);
+  const mine = allPenalties(players).filter((x) => x.by === me && x.at >= resetAt);
   if (!mine.length) return { left: PENALTY_IN_A_ROW, until: 0 };
   const last = mine[mine.length - 1];
   if (now - last.at >= cool) return { left: PENALTY_IN_A_ROW, until: 0 };

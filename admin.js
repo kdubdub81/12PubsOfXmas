@@ -6,7 +6,7 @@ import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, 
 const $app = document.getElementById("app");
 const S = {
   pubs: null, players: {}, points: {}, current: null, quiz: null, answers: {}, quizLog: {},
-  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 20, orderDuration: 180, round: Object.keys(ROUNDS)[0], loaded: false,
+  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 10, orderDuration: 180, round: Object.keys(ROUNDS)[0], loaded: false,
 };
 let answersUnsub = null, answersKey = null, tick = null, closing = false;
 
@@ -495,6 +495,7 @@ async function act(a, d) {
     case "seed": await store.set("pubs", DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false }))); break;
     case "arrive": {
       const upd = { [`pubs/${i}/unlocked`]: true, current: i };
+      if (!pubs[i].unlocked) upd[`pubs/${i}/unlockedAt`] = store.TS; // resets everyone's penalty cooldown
       let picked = pubs[i].real;
       if (!picked) { picked = suggestReal(pubs, i); if (picked) upd[`pubs/${i}/real`] = picked; }
       await store.update("/", upd);
@@ -506,7 +507,7 @@ async function act(a, d) {
       await store.set(`pubs/${i}/real`, real.trim() || null); break;
     }
     case "openorder": await openOrder(); break;
-    case "unlock": await store.set(`pubs/${i}/unlocked`, true); break;
+    case "unlock": await store.update("/", { [`pubs/${i}/unlocked`]: true, [`pubs/${i}/unlockedAt`]: store.TS }); break;
     case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;
     case "edit": S.editing = i; editForm(i); break;
     case "addpub": await store.set(`pubs/${pubs.length}`, { name: `Pub ${pubs.length + 1}`, type: "challenge", witness: "complete", challenge: "", unlocked: false }); break;
@@ -549,7 +550,7 @@ async function act(a, d) {
       Object.entries(S.witness || {}).forEach(([pub, list]) => {
         if (list) Object.keys(list).forEach((pid) => (upd[`witness/${pub}/${pid}`] = null));
       });
-      pubs.forEach((_, j) => { upd[`pubs/${j}/unlocked`] = false; upd[`pubs/${j}/real`] = null; });
+      pubs.forEach((_, j) => { upd[`pubs/${j}/unlocked`] = false; upd[`pubs/${j}/real`] = null; upd[`pubs/${j}/unlockedAt`] = null; });
       await store.update("/", upd);
       S.editing = null; S.openPub = null; S.addName = "";
       toast("Everything reset — pub setup kept"); break;

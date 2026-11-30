@@ -1,6 +1,6 @@
 import * as store from "./store.js";
 import { CRAWL_NAME, WITNESS_MAX_PER_PUB, PENALTY_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN } from "./config.js";
-import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties, penaltyStatus, penaltyCheck } from "./common.js";
+import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties, penaltyStatus, penaltyCheck, lastUnlockAt } from "./common.js";
 
 document.title = CRAWL_NAME;
 const $app = document.getElementById("app");
@@ -218,10 +218,10 @@ const shortRule = (p, i) => `Pub ${i + 1}: ${String(p?.challenge || "").split(/[
 function pensHtml(rules) {
   const now = store.serverNow();
   if (S.penRule === null || !rules.some((r) => r.i === S.penRule)) S.penRule = rules.length === 1 ? rules[0].i : null;
-  const st = penaltyStatus(me.id, S.players, now);
+  const st = penaltyStatus(me.id, S.players, now, lastUnlockAt(toList(S.pubs)));
   const status = st.left > 0
-    ? `<div class="penstat">You can give <b>${st.left}</b> more penalt${st.left === 1 ? "y" : "ies"} in a row, then it's a ${PENALTY_COOLDOWN_MIN}-minute break.</div>`
-    : `<div class="penstat cool">⏳ You've given ${PENALTY_IN_A_ROW} in a row. Next penalty in <b id="cooldown">${fmtLeft(st.until - now)}</b>.</div>`;
+    ? `<div class="penstat">You can give <b>${st.left}</b> more penalt${st.left === 1 ? "y" : "ies"} in a row, then it's a ${PENALTY_COOLDOWN_MIN}-minute break. Your count resets when the next pub is unlocked.</div>`
+    : `<div class="penstat cool">⏳ You've given ${PENALTY_IN_A_ROW} in a row. Next penalty in <b id="cooldown">${fmtLeft(st.until - now)}</b>, or as soon as the next pub is unlocked.</div>`;
   const ruleBtns = rules.map(({ p, i }) => `<button class="rulebtn ${S.penRule === i ? "on" : ""}" data-rule="${i}">
       <b>Pub ${i + 1}</b><span>${esc(p.challenge)}</span></button>`).join("");
   let people = "";
@@ -254,7 +254,7 @@ function fmtLeft(ms) { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Ma
 setInterval(() => {
   if (S.tab !== "pens" || !me || !S.players) return;
   const el = document.getElementById("cooldown"); if (!el) return;
-  const st = penaltyStatus(me.id, S.players, store.serverNow());
+  const st = penaltyStatus(me.id, S.players, store.serverNow(), lastUnlockAt(toList(S.pubs)));
   if (st.left > 0) render(); else el.textContent = fmtLeft(st.until - store.serverNow());
 }, 1000);
 
@@ -262,7 +262,7 @@ let penalising = false;
 async function penalise(pub, target) {
   if (penalising || pub === null) return;
   const now = store.serverNow();
-  const st = penaltyStatus(me.id, S.players, now), chk = penaltyCheck(me.id, target, pub, S.players, now);
+  const st = penaltyStatus(me.id, S.players, now, lastUnlockAt(toList(S.pubs))), chk = penaltyCheck(me.id, target, pub, S.players, now);
   if (st.left <= 0 || !chk.ok) { render(); return; }
   const name = S.players[target]?.name;
   if (!confirm(`Penalise ${name} −${PENALTY_POINTS} for breaking the Pub ${pub + 1} rule?`)) return;
@@ -323,7 +323,7 @@ function renderQuiz() {
   }
 
   const ans = S.myAnswer;
-  const deadline = (z.openedAt || 0) + (z.duration || 20) * 1000;
+  const deadline = (z.openedAt || 0) + (z.duration || 10) * 1000;
   const remaining = () => deadline - store.serverNow();
   const isOpen = z.status === "open" && remaining() > 0;
   const revealed = z.status === "revealed";
@@ -360,7 +360,7 @@ function renderQuiz() {
   $quiz.querySelectorAll(".opt:not(:disabled)").forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
 
   if (isOpen && !ans) {
-    const total = (z.duration || 20) * 1000;
+    const total = (z.duration || 10) * 1000;
     const upd = () => {
       const r = remaining();
       const secs = document.getElementById("secs"), bar = document.getElementById("bar");
