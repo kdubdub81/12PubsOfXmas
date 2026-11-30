@@ -1,5 +1,5 @@
 import * as store from "./store.js";
-import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS } from "./config.js";
+import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS, PUB_LIST } from "./config.js";
 import { ROUNDS } from "./questions.js";
 import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS } from "./common.js";
 
@@ -91,12 +91,11 @@ function pubsTab() {
           ${p.unlocked ? '<span class="tag">Unlocked</span>' : '<span class="tag">🔒 Locked</span>'}
           ${S.current === i ? '<span class="tag here">Here</span>' : ""}</h3>
         <div class="challenge muted">${esc(p.challenge)}</div>
-        <div class="realname">${p.real ? `🔒 Real name: <b>${esc(p.real)}</b>` : `🔒 Real name not entered yet`} <span class="muted">(only you see this)</span></div>
+        <div class="realname"><label for="real-${i}">🔒 Real pub <span class="muted">(only you see this)</span></label>${realSelect(pubs, i)}</div>
         <div class="row wrapr" style="margin-top:10px">
           ${S.current === i && p.unlocked ? "" : `<button class="btn small" data-act="arrive" data-i="${i}">Arrived — unlock</button>`}
           ${p.unlocked ? `<button class="btn small ghost" data-act="lock" data-i="${i}">Lock</button>` : `<button class="btn small ghost" data-act="unlock" data-i="${i}">Unlock only</button>`}
           <button class="btn small ghost" data-act="edit" data-i="${i}">Edit</button>
-          <button class="btn small ghost" data-act="realname" data-i="${i}">${p.real ? "Change real name" : "Enter real name"}</button>
           ${p.type === "quiz" ? `<button class="btn small ghost" data-act="goquiz" data-round="${esc(p.round)}">Run quiz →</button>` : ""}
         </div>
         ${p.type !== "quiz" && p.unlocked ? adminWitness(i) : ""}
@@ -265,7 +264,7 @@ function orderTab(z, R) {
   if (z.status === "lobby") {
     body = `<div class="card"><span class="pill">Waiting to start</span>
       <p class="muted">Everyone's phone shows the final quiz screen. When you open answers, each phone gets the ${named.length} real pub names, shuffled, to put in order.</p>
-      ${missing.length ? `<p style="color:var(--bad)">⚠️ No real name yet for Pub ${missing.join(", ")}. ${missing.length === 1 ? "It" : "They"}'ll be left out. Add names on the Pubs tab.</p>` : ""}
+      ${missing.length ? `<p style="color:var(--bad)">⚠️ No real name yet for Pub ${missing.join(", ")}. ${missing.length === 1 ? "It" : "They"}'ll be left out. Pick them on the Pubs tab.</p>` : ""}
       <div class="row" style="margin:10px 0"><label class="muted" style="font-size:14px">Time limit</label>
         <select id="orderDur" style="width:auto">${[60, 90, 120, 180, 240, 300].map((d) => `<option value="${d}" ${S.orderDuration === d ? "selected" : ""}>${fmt(d)}</option>`).join("")}</select></div>
       <button class="btn" data-act="openorder" ${named.length < 2 ? "disabled" : ""}>Open answers →</button></div>`;
@@ -302,7 +301,7 @@ function orderResults(z) {
 
 async function openOrder() {
   const named = namedPubs();
-  if (named.length < 2) return alert("Enter the real pub names on the Pubs tab first.");
+  if (named.length < 2) return alert("Pick the real pubs on the Pubs tab first.");
   if (S.quizLog.names && !confirm("Run the pub-names quiz again? Points from the last run are wiped.")) return;
   // shuffle the names; answer[k] = which shuffled item belongs in slot k
   const perm = named.map((_, k) => k);
@@ -423,9 +422,47 @@ function bind() {
     document.getElementById("addForm").onsubmit = (e) => { e.preventDefault(); addPerson(add.value); };
   }
   $app.querySelectorAll("[data-partner]").forEach((sel) => (sel.onchange = () => setPartner(sel.dataset.partner, sel.value)));
+  $app.querySelectorAll("[data-real]").forEach((sel) => (sel.onchange = () => setReal(Number(sel.dataset.real), sel.value).catch((e) => {
+    console.error(e); alert(`That didn't save: ${e?.message || e}`);
+  })));
   $app.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(b.dataset.act, b.dataset).catch((e) => {
     console.error(e); alert(`That didn't save: ${e?.message || e}`);
   })));
+}
+
+// ---------- real pub names ----------
+// Which pub number (1-based) already uses a real name, other than pub i.
+const usedBy = (pubs, name, i) => { const j = pubs.findIndex((p, k) => k !== i && p?.real === name); return j < 0 ? 0 : j + 1; };
+
+// Planned pub for this stop: the same position in PUB_LIST, or else the first one not used yet.
+function suggestReal(pubs, i) {
+  if (PUB_LIST[i] && !usedBy(pubs, PUB_LIST[i], i)) return PUB_LIST[i];
+  return PUB_LIST.find((n) => !usedBy(pubs, n, i)) || null;
+}
+
+function realSelect(pubs, i) {
+  const cur = pubs[i].real || "";
+  const names = cur && !PUB_LIST.includes(cur) ? [...PUB_LIST, cur] : PUB_LIST;
+  const opts = names.map((n) => {
+    const other = usedBy(pubs, n, i);
+    return `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}${other ? ` (set for Pub ${other})` : ""}</option>`;
+  }).join("");
+  return `<select id="real-${i}" data-real="${i}" class="realsel">
+    <option value="" ${cur ? "" : "selected"}>Not set yet${PUB_LIST[i] ? ` (planned: ${esc(PUB_LIST[i])})` : ""}</option>
+    ${opts}<option value="__other">Other… (type a name)</option></select>`;
+}
+
+async function setReal(i, value) {
+  let v = value;
+  if (v === "__other") {
+    v = prompt(`Real name of Pub ${i + 1} (only you see this):`, "");
+    if (v === null || !v.trim()) { render(); return; }
+    v = v.trim();
+  }
+  const pubs = toList(S.pubs);
+  const other = v ? usedBy(pubs, v, i) : 0;
+  if (other && !confirm(`${v} is already set for Pub ${other}. Use it for Pub ${i + 1} too?`)) { render(); return; }
+  await store.set(`pubs/${i}/real`, v || null);
 }
 
 async function act(a, d) {
@@ -435,11 +472,10 @@ async function act(a, d) {
     case "seed": await store.set("pubs", DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false }))); break;
     case "arrive": {
       const upd = { [`pubs/${i}/unlocked`]: true, current: i };
-      if (!pubs[i].real) {
-        const real = prompt(`What's the real name of ${pubs[i].name}?\n\nOnly you see this. It's used for the final "Name the Pubs" quiz. You can skip it and add it later.`, "");
-        if (real && real.trim()) upd[`pubs/${i}/real`] = real.trim();
-      }
-      await store.update("/", upd); toast(`Unlocked ${pubs[i].name}`); break;
+      let picked = pubs[i].real;
+      if (!picked) { picked = suggestReal(pubs, i); if (picked) upd[`pubs/${i}/real`] = picked; }
+      await store.update("/", upd);
+      toast(picked ? `Unlocked ${pubs[i].name}: ${picked}` : `Unlocked ${pubs[i].name}`); break;
     }
     case "realname": {
       const real = prompt(`Real name of ${pubs[i].name} (only you see this):`, pubs[i].real || "");

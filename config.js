@@ -18,6 +18,23 @@ export const firebaseConfig = {
   appId: "1:693193581665:web:380969363e8e2b4845f620",
 };
 
+// The real pubs, in planned order. Guests only ever see "Pub 1", "Pub 2"...
+// The admin page picks from this list when you arrive, and the final quiz uses these names.
+export const PUB_LIST = [
+  "The Hero of Waterloo",
+  "Harbour View",
+  "The Lord Nelson",
+  "Hotel Palisade",
+  "Harts Pub",
+  "The Australian Heritage Hotel",
+  "The Glenmore",
+  "Endeavour Tap Rooms",
+  "Fortune of War",
+  "Orient Hotel",
+  "The Observer Hotel",
+  "The Mercantile",
+];
+
 // Starting list of pubs. You can also edit names and challenges live from the admin page.
 // type: "challenge" or "quiz". For quiz pubs, round = which round in questions.js.
 // witness (challenge pubs): "complete" = witnesses tick off completions (+500), "fail" = witnesses catch failures (−500).
