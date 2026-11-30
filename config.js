@@ -18,6 +18,9 @@ export const firebaseConfig = {
   appId: "1:693193581665:web:380969363e8e2b4845f620",
 };
 
+// Points every player starts the night with.
+export const STARTING_POINTS = 10000;
+
 // The real pubs, in planned order. Guests only ever see "Pub 1", "Pub 2"...
 // The admin page picks from this list when you arrive, and the final quiz uses these names.
 export const PUB_LIST = [

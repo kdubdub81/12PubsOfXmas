@@ -15,6 +15,7 @@
 ## 2. Edit `config.js`
 
 - `CRAWL_NAME` — the title at the top of the site.
+- `STARTING_POINTS` — everyone starts on this many points (10,000).
 - `ADMIN_PIN_HASH` — the admin PIN, stored scrambled. See **Changing the admin PIN** below.
 - `DEFAULT_PUBS` — pub names and challenges. You can also edit these from the admin page on the night.
 

@@ -1,3 +1,5 @@
+import { STARTING_POINTS } from "./config.js";
+
 export const LETTERS = ["A", "B", "C", "D"];
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -18,7 +20,7 @@ export function pointsFor(ms, durationMs) {
 export function scoreboard(players, points) {
   const rows = Object.entries(players || {}).map(([id, p]) => {
     const pts = points?.[id] || {};
-    const total = Object.values(pts).reduce((a, b) => a + (Number(b) || 0), 0);
+    const total = STARTING_POINTS + Object.values(pts).reduce((a, b) => a + (Number(b) || 0), 0);
     return { id, name: p.name, total };
   });
   rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
