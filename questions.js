@@ -4,7 +4,7 @@
 
 export const ROUNDS = {
   1: {
-    title: "Round 1 — Ireland",
+    title: "Ireland Quiz",
     questions: [
       { q: "How many counties are there on the island of Ireland (north and south combined)?",
         o: ["26", "28", "32", "36"], a: 2 },
@@ -26,11 +26,6 @@ export const ROUNDS = {
         o: ["Tánaiste", "Uachtarán", "Ceann Comhairle", "Taoiseach"], a: 3 },
       { q: "Croke Park, home of Gaelic games, holds roughly how many spectators?",
         o: ["About 42,000", "About 62,000", "About 82,000", "About 102,000"], a: 2 },
-    ],
-  },
-  2: {
-    title: "Round 2 — Ireland",
-    questions: [
       { q: "How many times has Ireland won the Eurovision Song Contest?",
         o: ["3", "5", "7", "9"], a: 2 },
       { q: "What is the order of colours on the Irish flag, starting from the flagpole?",
