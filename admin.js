@@ -184,7 +184,7 @@ function quizTab() {
   if (z.type === "order") return orderTab(z, R);
   const nPlayers = Object.keys(S.players).length;
   const nAns = Object.keys(S.answers).length;
-  const pill = { lobby: "Waiting to start", open: "Answers open", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
+  const pill = { lobby: "Waiting to start", open: "Answers open — reveals automatically", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
   const live = z.status !== "lobby" ? `
     <div class="card">
       <div class="row"><span class="pill ${z.status}">${pill}</span><span class="spacer"></span><span class="muted">Q${z.q + 1} of ${z.total}</span></div>
@@ -241,14 +241,20 @@ async function ask(i) {
   await store.update("/", upd);
 }
 
+// Quiz questions reveal themselves when the timer runs out (or once everyone has answered).
+// The final pub-order quiz just closes, and you reveal it with the button.
 function autoClose() {
   const z = S.quiz;
-  if (!z || z.status !== "open" || closing) return;
+  if (!z || z.status !== "open" || closing || typeof z.openedAt !== "number") return;
   const left = z.openedAt + z.duration * 1000 - store.serverNow();
   const el = document.getElementById("adm-secs"); if (el) el.textContent = Math.max(0, Math.ceil(left / 1000));
   const n = Object.keys(S.players).length;
   const everyone = n > 0 && Object.keys(S.answers).length >= n;
-  if (left < -300 || everyone) { closing = true; store.set("quiz/status", "closed").finally(() => (closing = false)); }
+  if (!(left < -1500 || everyone)) return; // 1.5s grace so last-second answers still count
+  closing = true;
+  const done = z.type === "order" ? store.set("quiz/status", "closed") : reveal();
+  done.catch((e) => { console.error(e); toast("Auto-reveal failed. Tap Reveal."); store.set("quiz/status", "closed").catch(() => {}); })
+    .finally(() => (closing = false));
 }
 
 // ---------- final quiz: put the pubs in order ----------
@@ -258,7 +264,7 @@ function orderTab(z, R) {
   const pubs = toList(S.pubs), named = namedPubs();
   const missing = pubs.map((p, i) => (p.real ? null : i + 1)).filter(Boolean);
   const nPlayers = Object.keys(S.players).length, nAns = Object.keys(S.answers).length;
-  const pill = { lobby: "Waiting to start", open: "Answers open", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
+  const pill = { lobby: "Waiting to start", open: "Answers open — reveals automatically", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   let body;
   if (z.status === "lobby") {

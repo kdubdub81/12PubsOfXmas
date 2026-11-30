@@ -198,3 +198,11 @@ nav.tabs button.on { background: var(--gold); color: #1b1404; border-color: var(
 
 .realname { margin-top: 8px; display: grid; gap: 4px; font-size: 14px; }
 .realsel { font-size: 15px; padding: 8px 10px; }
+
+.ladder h3 { margin: 4px 0 8px; }
+.ladder .score { padding: 10px 12px; gap: 8px; }
+.move { width: 30px; text-align: center; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+.move.up { color: var(--good); }
+.move.down { color: var(--bad); }
+.move.same { color: var(--muted); }
+.gain { color: var(--good); font-weight: 700; font-size: 13px; }

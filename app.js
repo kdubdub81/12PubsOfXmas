@@ -13,7 +13,7 @@ let answerUnsub = null, answerKey = null, tick = null;
 // ---------- subscriptions ----------
 store.on("pubs", (v) => { S.pubs = v; S.loaded = true; render(); });
 store.on("players", (v) => { S.players = v || {}; render(); });
-store.on("points", (v) => { S.points = v || {}; render(); });
+store.on("points", (v) => { S.points = v || {}; render(); if (S.quiz?.status === "revealed") renderQuiz(); });
 store.on("current", (v) => { const moved = S.current !== null && v !== S.current; S.current = v; S.open = {}; render(); if (moved && S.tab === "pubs") document.getElementById("here")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
 store.on("witness", (v) => { S.witness = v || {}; render(); });
 store.on("quiz", (v) => { S.quiz = v; watchAnswer(); renderQuiz(); });
@@ -202,6 +202,27 @@ function scoresHtml() {
     </div>`;
 }
 
+// ---------- leaderboard after each quiz reveal ----------
+// Compares everyone's place now with their place before this question's points.
+function ladderHtml(qid) {
+  const points = S.points || {};
+  const without = {};
+  Object.entries(points).forEach(([pid, pts]) => { const { [qid]: _, ...rest } = pts || {}; without[pid] = rest; });
+  const before = Object.fromEntries(scoreboard(S.players, without).map((r) => [r.id, r.rank]));
+  const rows = scoreboard(S.players, points);
+  if (!rows.length) return "";
+  return `<div class="ladder"><h3>Leaderboard</h3>
+    <div class="card" style="padding:0;overflow:hidden">${rows.map((r) => {
+      const gained = Number(points[r.id]?.[qid]) || 0;
+      const move = (before[r.id] ?? r.rank) - r.rank;
+      const arrow = move > 0 ? `<span class="move up">▲${move}</span>` : move < 0 ? `<span class="move down">▼${-move}</span>` : `<span class="move same">–</span>`;
+      return `<div class="score ${r.id === me.id ? "me" : ""}">
+        <div class="rank">${medal(r.rank)}</div>${arrow}
+        <div class="name">${esc(r.name)}${gained ? ` <span class="gain">+${gained.toLocaleString()}</span>` : ""}</div>
+        <div class="pts">${r.total.toLocaleString()}</div></div>`;
+    }).join("")}</div></div>`;
+}
+
 // ---------- quiz overlay ----------
 function renderQuiz() {
   clearInterval(tick); tick = null;
@@ -241,7 +262,7 @@ function renderQuiz() {
     else status = `<div class="result bad">⏰ No answer. It was ${LETTERS[z.answer]}.</div>`;
     if (z.fastest) status += `<p class="muted" style="text-align:center;margin:0">⚡ Fastest correct: <b>${esc(z.fastest.name)}</b> in ${(z.fastest.ms / 1000).toFixed(1)}s</p>`;
   } else if (ans) {
-    status = `<div class="result good" style="color:var(--text);background:var(--card)">🔒 Locked in: ${LETTERS[ans.c]} — wait for the reveal…</div>`;
+    status = `<div class="result good" style="color:var(--text);background:var(--card)">🔒 Locked in: ${LETTERS[ans.c]}. The answer shows when the timer runs out.</div>`;
   } else if (!isOpen) {
     status = `<div class="result bad">⏰ Time's up!</div>`;
   }
@@ -251,6 +272,7 @@ function renderQuiz() {
     <div class="q display">${esc(z.question)}</div>
     <div class="opts">${opts}</div>
     ${status}
+    ${revealed ? ladderHtml(z.qid) : ""}
   </div>`;
 
   $quiz.querySelectorAll(".opt:not(:disabled)").forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
@@ -350,6 +372,7 @@ function renderOrder(z) {
     <div class="olist">${rows}</div>
     ${editing ? `<button class="btn block" id="submitOrder" ${full ? "" : "disabled"}>${full ? "Lock in my order" : `Place ${order.filter((x) => x < 0).length} more`}</button>` : ""}
     ${status}
+    ${revealed ? ladderHtml(z.qid || "names") : ""}
   </div>`;
 
   if (!editing) return;
