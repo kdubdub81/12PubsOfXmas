@@ -21,6 +21,9 @@ export const firebaseConfig = {
 // Points every player starts the night with.
 export const STARTING_POINTS = 10000;
 
+// Witness challenges: each person can judge at most this many people per pub.
+export const WITNESS_MAX_PER_PUB = 2;
+
 // All-night rules (challenges set to "No witness required"): anyone can penalise a rule-breaker at any time.
 export const PENALTY_POINTS = 500;        // deducted per penalty
 export const PENALTY_IN_A_ROW = 3;        // a player can give this many penalties in a row...

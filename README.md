@@ -43,6 +43,7 @@ Quiz questions are in `questions.js`.
 - **Witnessing:** once a pub is unlocked, players open **Witness completions** (or **Witness failures**) under it and tap the person they saw. That one button gives +500 or −500, depending on how the challenge is set up.
   - Each person can only be judged once per pub. The first verdict counts.
   - You can't judge yourself or your partner.
+  - Each person can judge at most 2 people per pub (`WITNESS_MAX_PER_PUB` in `config.js`). Undoing a verdict frees the slot.
   - You can't judge the same person at two consecutive pubs (pub 3 then pub 4). You can judge them again a pub later.
   - Whoever gave a verdict can **undo** it. The admin can see and clear any verdict from the Pubs tab (▸ Verdicts).
 - **All-night rules:** on a pub's **Edit** card, set *What do people witness?* to **No witness required**. Once that pub is unlocked, the rule stays active for the rest of the night and guests get a 🚨 **Penalties** tab: pick the rule, then the person, −500 to them. Limits: not yourself or your partner, not the same person twice in a row, 3 in a row then a 10-minute break, and nobody can be penalised for the same rule twice within 5 minutes. Givers can undo their own; the admin can clear any penalty from the Players tab. Change the numbers with the `PENALTY_` settings in `config.js`.

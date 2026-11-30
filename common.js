@@ -1,4 +1,4 @@
-import { STARTING_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN, PENALTY_SAME_RULE_MIN } from "./config.js";
+import { STARTING_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN, PENALTY_SAME_RULE_MIN, WITNESS_MAX_PER_PUB } from "./config.js";
 
 export const LETTERS = ["A", "B", "C", "D"];
 
@@ -42,6 +42,8 @@ export function witnessCheck(me, target, pub, players, witness) {
   const done = witness?.[pub]?.[target];
   if (done) return { ok: false, done };
   if (witness?.[pub - 1]?.[target]?.by === me) return { ok: false, why: "You judged them at the last pub" };
+  const mine = Object.values(witness?.[pub] || {}).filter((v) => v?.by === me).length;
+  if (mine >= WITNESS_MAX_PER_PUB) return { ok: false, why: `You've already judged ${WITNESS_MAX_PER_PUB} people here` };
   return { ok: true };
 }
 

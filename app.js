@@ -1,5 +1,5 @@
 import * as store from "./store.js";
-import { CRAWL_NAME, PENALTY_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN } from "./config.js";
+import { CRAWL_NAME, WITNESS_MAX_PER_PUB, PENALTY_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN } from "./config.js";
 import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties, penaltyStatus, penaltyCheck } from "./common.js";
 
 document.title = CRAWL_NAME;
@@ -167,9 +167,11 @@ function witnessHtml(pub) {
         ? `<button class="jbtn fail" data-judge="${esc(id)}" data-pub="${pub}">❌ Failed −500</button>`
         : `<button class="jbtn done" data-judge="${esc(id)}" data-pub="${pub}">✅ Completed +500</button>`}</div>`;
   });
-  const hint = mode === "fail"
+  const used = Object.values(S.witness?.[pub] || {}).filter((v) => v?.by === me.id).length;
+  const hint = (mode === "fail"
     ? "Catch someone failing this challenge? Tap their name: −500 to them."
-    : "Seen someone complete this challenge? Tap their name: +500 to them.";
+    : "Seen someone complete this challenge? Tap their name: +500 to them.")
+    + ` You can judge ${WITNESS_MAX_PER_PUB} people per pub (${Math.max(0, WITNESS_MAX_PER_PUB - used)} left).`;
   return `<p class="muted" style="font-size:13px;margin:8px 0 0">${hint}</p><div class="wlist">${rows.join("")}</div>`;
 }
 
