@@ -418,7 +418,9 @@ function bind() {
     document.getElementById("addForm").onsubmit = (e) => { e.preventDefault(); addPerson(add.value); };
   }
   $app.querySelectorAll("[data-partner]").forEach((sel) => (sel.onchange = () => setPartner(sel.dataset.partner, sel.value)));
-  $app.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(b.dataset.act, b.dataset)));
+  $app.querySelectorAll("[data-act]").forEach((b) => (b.onclick = () => act(b.dataset.act, b.dataset).catch((e) => {
+    console.error(e); alert(`That didn't save: ${e?.message || e}`);
+  })));
 }
 
 async function act(a, d) {
@@ -470,7 +472,11 @@ async function act(a, d) {
     }
     case "resetall": {
       if (!confirm("Are you sure?\n\nThis wipes all people, scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept.")) return;
-      const upd = { players: null, points: null, witness: null, quiz: null, quizLog: null, current: null };
+      const upd = { players: null, points: null, quiz: null, quizLog: null, current: null };
+      // Verdicts can only be deleted one by one (the database rules lock each verdict once given).
+      Object.entries(S.witness || {}).forEach(([pub, list]) => {
+        if (list) Object.keys(list).forEach((pid) => (upd[`witness/${pub}/${pid}`] = null));
+      });
       pubs.forEach((_, j) => { upd[`pubs/${j}/unlocked`] = false; upd[`pubs/${j}/real`] = null; });
       await store.update("/", upd);
       S.editing = null; S.openPub = null; S.addName = "";
