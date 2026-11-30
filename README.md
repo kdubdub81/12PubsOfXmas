@@ -15,7 +15,7 @@
 ## 2. Edit `config.js`
 
 - `CRAWL_NAME` — the title at the top of the site.
-- `ADMIN_PIN` — change it from 1234.
+- `ADMIN_PIN` — the admin page password. Letters and numbers both work.
 - `DEFAULT_PUBS` — pub names and challenges. You can also edit these from the admin page on the night.
 
 Quiz questions are in `questions.js`.

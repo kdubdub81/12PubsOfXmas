@@ -15,7 +15,7 @@ if (localStorage.getItem("crawl_admin") !== ADMIN_PIN) {
   $app.innerHTML = `<div class="join"><div class="pint">🔑</div><h1>Admin</h1>
     <form id="pinForm" class="card" style="display:grid;gap:12px;text-align:left">
       <label for="pin" class="muted">Admin PIN</label>
-      <input id="pin" inputmode="numeric" autocomplete="off" required>
+      <input id="pin" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
       <button class="btn block">Enter</button>
       <p id="pinErr" class="muted hidden" style="color:var(--bad);margin:0">Wrong PIN</p>
     </form></div>`;

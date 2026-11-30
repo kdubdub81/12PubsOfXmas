@@ -4,7 +4,7 @@
 export const CRAWL_NAME = "12 Pubs of Xmas";
 
 // PIN for the admin page (admin.html). Keeps casual snoopers out; it isn't bank-grade security.
-export const ADMIN_PIN = "1234";
+export const ADMIN_PIN = "1234cats";
 
 // Paste your Firebase web config here (Firebase console → Project settings → Your apps → Web app).
 export const firebaseConfig = {
