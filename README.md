@@ -32,7 +32,7 @@ Quiz questions are in `questions.js`.
 
 1. Open the admin page, enter the PIN, and tap **Load the 12 pubs**.
 2. Edit each pub's name and challenge. Pubs 4 and 9 are set up as quiz rounds 1 and 2. Change which pubs run the quizzes with **Edit → Type**.
-3. Do a test run with a couple of phones, then go to **Players → Remove everyone** and **Reset scores**. Pub names and challenges are kept, and every pub is re-locked.
+3. Do a test run with a couple of phones, then go to **Players → Reset All**. This removes everyone and wipes all scores, verdicts and quiz progress, and puts the pubs back to the defaults in `config.js` (all locked).
 
 ## On the night
 

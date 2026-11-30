@@ -279,9 +279,8 @@ function playersTab() {
         <button class="btn small ghost" data-act="adjust" data-id="${esc(r.id)}" title="Add or remove points">±</button></div>`).join("")
       : `<p class="muted" style="padding:14px;margin:0">—</p>`}</div>
     <h2>Danger zone</h2>
-    <div class="card"><p class="muted" style="margin-top:0"><b>Reset scores</b> wipes all points, verdicts and quiz answers and re-locks every pub. People and partners stay.</p>
-      <div class="row wrapr"><button class="btn danger" data-act="reset">Reset scores</button>
-      <button class="btn ghost small" data-act="wipepeople">Remove everyone</button>
+    <div class="card"><p class="muted" style="margin-top:0"><b>Reset All</b> puts everything back to the start: removes everyone, wipes all points, verdicts and quiz progress, and restores the pubs to the defaults in config.js (all locked).</p>
+      <div class="row wrapr"><button class="btn danger" data-act="resetall">Reset All</button>
       <button class="btn ghost small" data-act="logout">Log out of admin</button></div></div>`;
 }
 
@@ -351,15 +350,15 @@ async function act(a, d) {
       if (p?.partner && p.partner !== "none" && S.players[p.partner]) upd[`players/${p.partner}/partner`] = null;
       await store.update("/", upd); break;
     }
-    case "reset": {
-      if (prompt('Type RESET to wipe all scores and re-lock the pubs') !== "RESET") return;
-      const upd = { points: null, witness: null, quiz: null, quizLog: null, current: null };
-      pubs.forEach((_, j) => (upd[`pubs/${j}/unlocked`] = false));
-      await store.update("/", upd); toast("Scores reset"); break;
+    case "resetall": {
+      if (prompt("Type RESET to wipe EVERYTHING: all people, scores, verdicts and quiz progress. Pubs go back to the defaults.") !== "RESET") return;
+      await store.update("/", {
+        players: null, points: null, witness: null, quiz: null, quizLog: null, current: null,
+        pubs: DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false })),
+      });
+      S.editing = null; S.openPub = null; S.addName = "";
+      toast("Everything reset"); break;
     }
-    case "wipepeople":
-      if (prompt('Type REMOVE to delete everyone (and their points)') !== "REMOVE") return;
-      await store.update("/", { players: null, points: null, witness: null }); toast("Everyone removed"); break;
     case "togglew": S.openPub = S.openPub === i ? null : i; render(); break;
     case "clearw": {
       const pub = Number(d.pub);
