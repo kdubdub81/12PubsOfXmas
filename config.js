@@ -32,5 +32,5 @@ export const DEFAULT_PUBS = [
   { name: "Pub 9",  type: "challenge", witness: "complete", challenge: "Challenge for pub 9 goes here." },
   { name: "Pub 10", type: "challenge", witness: "complete", challenge: "Challenge for pub 10 goes here." },
   { name: "Pub 11", type: "challenge", witness: "complete", challenge: "Challenge for pub 11 goes here." },
-  { name: "Pub 12", type: "challenge", witness: "complete", challenge: "Challenge for pub 12 goes here." },
+  { name: "Pub 12", type: "quiz", round: 2, challenge: "Final quiz! Put every pub from today in the right order. 500 points for each one in the right spot, plus a 1,000 bonus for a perfect order." },
 ];

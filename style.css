@@ -171,3 +171,27 @@ nav.tabs button.on { background: var(--gold); color: #1b1404; border-color: var(
 .verdict.fail { color: var(--bad); }
 .tag.wdone { background: #2f8f58; color: #fff; }
 .tag.wfail { background: #b8473b; color: #fff; }
+
+/* Final quiz: pub order */
+.olist { display: grid; gap: 6px; }
+.oslot {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+}
+.oslot .onum { flex: none; width: 54px; font-size: 13px; font-weight: 800; color: var(--gold); }
+.oslot .oname { flex: 1; min-width: 0; font-weight: 700; }
+.oslot .oname.empty { font-weight: 400; color: var(--muted); font-style: italic; }
+.oslot .ohandle { flex: none; font-size: 22px; padding: 4px 8px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; }
+.oslot .ox { flex: none; background: none; border: 0; color: var(--muted); font-size: 16px; padding: 4px 6px; }
+.oslot.dragging { opacity: .35; }
+.oslot.over { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.oslot.right { border-color: var(--good); }
+.oslot.wrong { border-color: var(--bad); }
+.oslot .omark { color: var(--good); font-weight: 800; font-size: 18px; }
+.oslot .ofix { color: var(--bad); font-size: 13px; font-weight: 700; text-align: right; max-width: 45%; }
+.oghost { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,.5); border-color: var(--gold); }
+.opool { display: flex; flex-wrap: wrap; gap: 8px; }
+.ochip {
+  background: var(--gold); color: #1b1404; border: 0; border-radius: 99px; padding: 10px 14px; font-weight: 700; font-size: 15px;
+}
+.realname { margin-top: 6px; font-size: 13px; }

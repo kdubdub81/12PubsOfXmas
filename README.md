@@ -31,7 +31,7 @@ Quiz questions are in `questions.js`.
 ## 4. Before the night
 
 1. Open the admin page, enter the PIN, and tap **Load the 12 pubs**.
-2. Edit each pub's name and challenge. Pub 4 runs the Ireland quiz (all 20 questions). Change which pub runs it with **Edit → Type**.
+2. Edit each pub's challenge. Pub 4 runs the Ireland quiz (all 20 questions) and Pub 12 runs the final **Name the Pubs** quiz. Change which pubs run them with **Edit → Type**.
 3. Do a test run with a couple of phones, then go to **Players → Reset All**. This removes everyone and wipes all scores, verdicts and quiz progress, and puts the pubs back to the defaults in `config.js` (all locked).
 
 ## On the night
@@ -49,6 +49,8 @@ Quiz questions are in `questions.js`.
   - Tap **Ask question 1**. Answers close automatically when the timer runs out or when everyone has answered.
   - Tap **Reveal answer & score**. Everyone sees whether they were right, their points, and who was fastest.
   - Tap **Next question →** and repeat. When the round is finished, tap **End quiz round**.
+- **Real pub names:** when you tap **Arrived — unlock**, the admin page asks for the pub's real name. Only the admin page shows it, and you can add or change it later with **Enter real name** on the pub card. Guests only ever see "Pub 1", "Pub 2" and so on.
+- **Final quiz (Pub 12):** Quiz tab → pick **Name the Pubs** → **Start** → choose a time limit → **Open answers**. Each phone gets the real names, shuffled. Guests tap them in order and drag ⠿ to swap any two. When time runs out, whatever they've placed is submitted automatically. Scoring: 500 points for each pub in exactly the right spot, plus a 1,000 bonus for a perfect order.
 - **Scoring:** a correct answer scores 1,000 points if it's instant, sliding down to 500 at the buzzer. A wrong or missing answer scores 0. The timing comes from Firebase's server clock, so a phone with the wrong time can't cheat.
 - **Manual points (optional):** Players tab → **±** next to a name to add points (or take them away) for any challenge.
 - If someone swaps phones or their browser forgets them, they open the link and tap their name again.

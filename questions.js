@@ -48,4 +48,7 @@ export const ROUNDS = {
         o: ["Cork", "Dublin", "Belfast", "Derry"], a: 2 },
     ],
   },
+  // Final quiz: no questions to write. Players put the pubs in order, using the real names
+  // the admin enters during the day (admin page → Pubs → "Real name").
+  2: { title: "Name the Pubs", type: "order" },
 };

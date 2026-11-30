@@ -1,12 +1,12 @@
 import * as store from "./store.js";
 import { CRAWL_NAME, ADMIN_PIN, DEFAULT_PUBS } from "./config.js";
 import { ROUNDS } from "./questions.js";
-import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode } from "./common.js";
+import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS } from "./common.js";
 
 const $app = document.getElementById("app");
 const S = {
   pubs: null, players: {}, points: {}, current: null, quiz: null, answers: {}, quizLog: {},
-  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 20, round: Object.keys(ROUNDS)[0], loaded: false,
+  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 20, orderDuration: 180, round: Object.keys(ROUNDS)[0], loaded: false,
 };
 let answersUnsub = null, answersKey = null, tick = null, closing = false;
 
@@ -86,10 +86,12 @@ function pubsTab() {
           ${p.unlocked ? '<span class="tag">Unlocked</span>' : '<span class="tag">🔒 Locked</span>'}
           ${S.current === i ? '<span class="tag here">Here</span>' : ""}</h3>
         <div class="challenge muted">${esc(p.challenge)}</div>
+        <div class="realname">${p.real ? `🔒 Real name: <b>${esc(p.real)}</b>` : `🔒 Real name not entered yet`} <span class="muted">(only you see this)</span></div>
         <div class="row wrapr" style="margin-top:10px">
           ${S.current === i && p.unlocked ? "" : `<button class="btn small" data-act="arrive" data-i="${i}">Arrived — unlock</button>`}
           ${p.unlocked ? `<button class="btn small ghost" data-act="lock" data-i="${i}">Lock</button>` : `<button class="btn small ghost" data-act="unlock" data-i="${i}">Unlock only</button>`}
           <button class="btn small ghost" data-act="edit" data-i="${i}">Edit</button>
+          <button class="btn small ghost" data-act="realname" data-i="${i}">${p.real ? "Change real name" : "Enter real name"}</button>
           ${p.type === "quiz" ? `<button class="btn small ghost" data-act="goquiz" data-round="${esc(p.round)}">Run quiz →</button>` : ""}
         </div>
         ${p.type !== "quiz" && p.unlocked ? adminWitness(i) : ""}
@@ -166,7 +168,7 @@ function editForm(i) {
 // ---------- quiz ----------
 function quizTab() {
   const z = S.quiz;
-  const roundOpts = Object.entries(ROUNDS).map(([r, R]) => `<option value="${r}" ${String(S.round) === r ? "selected" : ""}>${esc(R.title)} (${R.questions.length} Qs)</option>`).join("");
+  const roundOpts = Object.entries(ROUNDS).map(([r, R]) => `<option value="${r}" ${String(S.round) === r ? "selected" : ""}>${esc(R.title)} (${R.type === "order" ? "put the pubs in order" : `${R.questions.length} Qs`})</option>`).join("");
   if (!z) {
     return `<div class="card"><h2 style="margin-top:0">Start a quiz round</h2>
       <p class="muted">Starting a round puts a "Quiz time" screen on everyone's phone. Then ask the questions one by one.</p>
@@ -175,6 +177,7 @@ function quizTab() {
         <select id="durSel" style="width:auto">${[10, 15, 20, 30, 45].map((d) => `<option ${S.duration === d ? "selected" : ""}>${d}</option>`).join("")}</select></div></div>`;
   }
   const R = ROUNDS[z.round];
+  if (z.type === "order") return orderTab(z, R);
   const nPlayers = Object.keys(S.players).length;
   const nAns = Object.keys(S.answers).length;
   const pill = { lobby: "Waiting to start", open: "Answers open", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
@@ -242,6 +245,92 @@ function autoClose() {
   const n = Object.keys(S.players).length;
   const everyone = n > 0 && Object.keys(S.answers).length >= n;
   if (left < -300 || everyone) { closing = true; store.set("quiz/status", "closed").finally(() => (closing = false)); }
+}
+
+// ---------- final quiz: put the pubs in order ----------
+const namedPubs = () => toList(S.pubs).map((p, i) => ({ num: i + 1, real: (p.real || "").trim() })).filter((p) => p.real);
+
+function orderTab(z, R) {
+  const pubs = toList(S.pubs), named = namedPubs();
+  const missing = pubs.map((p, i) => (p.real ? null : i + 1)).filter(Boolean);
+  const nPlayers = Object.keys(S.players).length, nAns = Object.keys(S.answers).length;
+  const pill = { lobby: "Waiting to start", open: "Answers open", closed: "Closed — ready to reveal", revealed: "Revealed" }[z.status];
+  const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  let body;
+  if (z.status === "lobby") {
+    body = `<div class="card"><span class="pill">Waiting to start</span>
+      <p class="muted">Everyone's phone shows the final quiz screen. When you open answers, each phone gets the ${named.length} real pub names, shuffled, to put in order.</p>
+      ${missing.length ? `<p style="color:var(--bad)">⚠️ No real name yet for Pub ${missing.join(", ")}. ${missing.length === 1 ? "It" : "They"}'ll be left out. Add names on the Pubs tab.</p>` : ""}
+      <div class="row" style="margin:10px 0"><label class="muted" style="font-size:14px">Time limit</label>
+        <select id="orderDur" style="width:auto">${[60, 90, 120, 180, 240, 300].map((d) => `<option value="${d}" ${S.orderDuration === d ? "selected" : ""}>${fmt(d)}</option>`).join("")}</select></div>
+      <button class="btn" data-act="openorder" ${named.length < 2 ? "disabled" : ""}>Open answers →</button></div>`;
+  } else {
+    body = `<div class="card">
+      <div class="row"><span class="pill ${z.status}">${pill}</span></div>
+      <div class="row" style="margin-top:12px;gap:24px">
+        <div><div class="stat">${nAns}/${nPlayers}</div><div class="muted">submitted</div></div>
+        ${z.status === "open" ? `<div><div class="stat" id="adm-secs">–</div><div class="muted">seconds left</div></div>` : ""}
+      </div>
+      <div class="row wrapr" style="margin-top:12px">
+        ${z.status === "open" ? `<button class="btn danger" data-act="close">Close answers now</button>` : ""}
+        ${z.status === "closed" ? `<button class="btn" data-act="reveal">Reveal answers &amp; score</button>` : ""}
+        ${z.status !== "open" ? `<button class="btn ghost small" data-act="openorder">Run it again</button>` : ""}
+      </div>
+      ${z.status === "revealed" ? orderResults(z) : ""}
+    </div>`;
+  }
+  return `<h2 style="margin:0 0 10px">${esc(R.title)}</h2>${body}
+    <h2>Correct order</h2>
+    <div class="card">${named.length ? named.map((p, k) => `<div class="qitem" style="margin-bottom:6px"><b>${k + 1}.</b><div class="t">Pub ${p.num} — ${esc(p.real)}</div></div>`).join("") : `<p class="muted" style="margin:0">No real names entered yet.</p>`}</div>
+    <p class="muted" style="font-size:13px">Scoring: ${ORDER_POINTS_EACH} points for each pub in exactly the right spot, plus ${ORDER_PERFECT_BONUS.toLocaleString()} bonus for a perfect order.</p>
+    <div class="row" style="margin-top:16px"><button class="btn ghost" data-act="endquiz">End quiz</button></div>`;
+}
+
+function orderResults(z) {
+  const rows = Object.entries(z.results || {}).map(([id, r]) => ({ name: S.players[id]?.name || id, ...r }))
+    .sort((a, b) => b.pts - a.pts || a.ms - b.ms);
+  if (!rows.length) return `<p class="muted">Nobody submitted.</p>`;
+  const n = toList(z.answer).length;
+  return `<div style="margin-top:12px">${rows.map((r) => `
+    <div class="score"><div class="rank">${r.right === n ? "🏆" : r.right}</div><div class="name">${esc(r.name)} <span class="muted">· ${r.right}/${n} right</span></div><div class="pts">+${r.pts.toLocaleString()}</div></div>`).join("")}</div>`;
+}
+
+async function openOrder() {
+  const named = namedPubs();
+  if (named.length < 2) return alert("Enter the real pub names on the Pubs tab first.");
+  if (S.quizLog.names && !confirm("Run the pub-names quiz again? Points from the last run are wiped.")) return;
+  // shuffle the names; answer[k] = which shuffled item belongs in slot k
+  const perm = named.map((_, k) => k);
+  for (let k = perm.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [perm[k], perm[j]] = [perm[j], perm[k]]; }
+  const items = perm.map((k) => named[k].real);
+  const upd = { "quizLog/names": null };
+  Object.keys(S.points).forEach((pid) => { if (S.points[pid]?.names !== undefined) upd[`points/${pid}/names`] = null; });
+  upd.quiz = {
+    round: S.quiz.round, type: "order", title: S.quiz.title, status: "open", qid: "names",
+    key: `names-${Date.now().toString(36)}`, items, slots: named.map((p) => p.num),
+    duration: S.orderDuration, openedAt: store.TS,
+  };
+  await store.update("/", upd);
+}
+
+async function revealOrder() {
+  const z = S.quiz, items = toList(z.items), slots = toList(z.slots), pubs = toList(S.pubs);
+  // rebuild the right order from the real names (works even if this page was reloaded)
+  const used = new Set();
+  const answer = slots.map((num) => {
+    const real = (pubs[num - 1]?.real || "").trim();
+    const idx = items.findIndex((it, j) => it === real && !used.has(j));
+    used.add(idx); return idx;
+  });
+  const limit = z.duration * 1000 + 1500, results = {}, upd = {};
+  for (const [pid, a] of Object.entries(S.answers)) {
+    const ms = Math.max(0, (a.at || 0) - z.openedAt);
+    const sc = ms <= limit ? scoreOrder(toList(a.c), items, answer) : { right: 0, pts: 0 };
+    results[pid] = { c: toList(a.c), ms, ...sc };
+    upd[`points/${pid}/names`] = sc.pts || null;
+  }
+  Object.assign(upd, { "quiz/status": "revealed", "quiz/answer": answer, "quiz/results": results, "quizLog/names": true });
+  await store.update("/", upd);
 }
 
 async function reveal() {
@@ -319,6 +408,7 @@ async function setPartner(id, pid) {
 function bind() {
   const sel = document.getElementById("durSel"); if (sel) sel.onchange = () => (S.duration = Number(sel.value));
   const rs = document.getElementById("roundSel"); if (rs) rs.onchange = () => (S.round = rs.value);
+  const od = document.getElementById("orderDur"); if (od) od.onchange = () => (S.orderDuration = Number(od.value));
   const add = document.getElementById("addName");
   if (add) {
     add.oninput = () => (S.addName = add.value);
@@ -334,7 +424,20 @@ async function act(a, d) {
   const pubs = toList(S.pubs);
   switch (a) {
     case "seed": await store.set("pubs", DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false }))); break;
-    case "arrive": await store.update("/", { [`pubs/${i}/unlocked`]: true, current: i }); toast(`Unlocked ${pubs[i].name}`); break;
+    case "arrive": {
+      const upd = { [`pubs/${i}/unlocked`]: true, current: i };
+      if (!pubs[i].real) {
+        const real = prompt(`What's the real name of ${pubs[i].name}?\n\nOnly you see this. It's used for the final "Name the Pubs" quiz. You can skip it and add it later.`, "");
+        if (real && real.trim()) upd[`pubs/${i}/real`] = real.trim();
+      }
+      await store.update("/", upd); toast(`Unlocked ${pubs[i].name}`); break;
+    }
+    case "realname": {
+      const real = prompt(`Real name of ${pubs[i].name} (only you see this):`, pubs[i].real || "");
+      if (real === null) return;
+      await store.set(`pubs/${i}/real`, real.trim() || null); break;
+    }
+    case "openorder": await openOrder(); break;
     case "unlock": await store.set(`pubs/${i}/unlocked`, true); break;
     case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;
     case "edit": S.editing = i; editForm(i); break;
@@ -342,11 +445,13 @@ async function act(a, d) {
     case "goquiz": S.round = d.round; S.tab = "quiz"; render(); break;
     case "startround": {
       const R = ROUNDS[S.round];
-      await store.set("quiz", { round: Number(S.round), title: R.title, total: R.questions.length, status: "lobby" }); break;
+      if (R.type === "order") await store.set("quiz", { round: Number(S.round), type: "order", title: R.title, status: "lobby" });
+      else await store.set("quiz", { round: Number(S.round), title: R.title, total: R.questions.length, status: "lobby" });
+      break;
     }
     case "ask": await ask(Number(d.q)); break;
     case "close": await store.set("quiz/status", "closed"); break;
-    case "reveal": await reveal(); break;
+    case "reveal": await (S.quiz?.type === "order" ? revealOrder() : reveal()); break;
     case "endquiz": if (confirm("End this quiz round?")) await store.remove("quiz"); break;
     case "copy": navigator.clipboard?.writeText(document.getElementById("linkBox").value).then(() => toast("Link copied")); break;
     case "adjust": {

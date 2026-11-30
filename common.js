@@ -44,3 +44,13 @@ export function witnessCheck(me, target, pub, players, witness) {
 
 // Each challenge pub is judged one way only: "complete" (+500 when witnessed) or "fail" (−500 when witnessed).
 export const witnessMode = (pub) => (pub?.witness === "fail" ? "fail" : "complete");
+
+// Pub-names quiz: points for every pub in exactly the right spot, plus a bonus for a perfect order.
+export const ORDER_POINTS_EACH = 500;
+export const ORDER_PERFECT_BONUS = 1000;
+export function scoreOrder(order, items, answer) {
+  let right = 0;
+  answer.forEach((a, k) => { const c = order?.[k]; if (c != null && c >= 0 && items[c] === items[a]) right++; });
+  const pts = right * ORDER_POINTS_EACH + (right === answer.length && right > 0 ? ORDER_PERFECT_BONUS : 0);
+  return { right, pts };
+}

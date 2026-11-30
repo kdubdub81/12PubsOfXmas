@@ -1,6 +1,6 @@
 import * as store from "./store.js";
 import { CRAWL_NAME } from "./config.js";
-import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS } from "./common.js";
+import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS } from "./common.js";
 
 document.title = CRAWL_NAME;
 const $app = document.getElementById("app");
@@ -208,6 +208,7 @@ function renderQuiz() {
   const z = S.quiz;
   if (!me || !S.players?.[me.id]?.partner || !z || !z.status) { $quiz.classList.add("hidden"); $quiz.innerHTML = ""; document.body.style.overflow = ""; return; }
   $quiz.classList.remove("hidden"); document.body.style.overflow = "hidden";
+  if (z.type === "order") { renderOrder(z); return; }
   const head = `<div class="meta"><span>${esc(z.title || "Quiz")}</span><span>${z.status === "lobby" ? "" : `Q${(z.q ?? 0) + 1}${z.total ? ` of ${z.total}` : ""}`}</span></div>`;
 
   if (z.status === "lobby") {
@@ -278,4 +279,137 @@ async function answer(i) {
   try { await store.set(`answers/${z.key}/${me.id}`, { c: i, at: store.TS }); }
   catch (e) { console.warn("answer rejected", e); }
   answering = false;
+}
+
+// ---------- final quiz: put the pubs in order ----------
+// Local draft of the player's order: slot k holds an item index, or -1 if empty. Kept in localStorage so a reload doesn't lose it.
+let orderKey = null, order = [], drag = null;
+function loadOrder(z) {
+  if (orderKey === z.key) return;
+  orderKey = z.key;
+  const n = toList(z.slots).length;
+  try { order = JSON.parse(localStorage.getItem(`order_${z.key}`)) || []; } catch { order = []; }
+  if (order.length !== n) order = Array(n).fill(-1);
+}
+const saveOrder = () => { try { localStorage.setItem(`order_${orderKey}`, JSON.stringify(order)); } catch {} };
+
+function renderOrder(z) {
+  const items = toList(z.items), slots = toList(z.slots), n = slots.length;
+  const head = `<div class="meta"><span>${esc(z.title || "Final quiz")}</span><span>${n ? `${n} pubs` : ""}</span></div>`;
+  if (z.status === "lobby") {
+    $quiz.innerHTML = `<div class="inner">${head}
+      <div class="big-msg"><div class="emoji">🗺️</div><h2>Name the Pubs</h2>
+      <p class="muted">Can you remember every pub from today, in order? You'll get the real names, shuffled, and put each one next to its pub number.</p>
+      <p class="muted">${ORDER_POINTS_EACH} points for each pub in exactly the right spot, plus a ${ORDER_PERFECT_BONUS.toLocaleString()} bonus for a perfect order.</p>
+      <p class="muted">Waiting for the organiser to start…</p></div></div>`;
+    return;
+  }
+  loadOrder(z);
+  const ans = S.myAnswer;
+  const deadline = (z.openedAt || 0) + (z.duration || 180) * 1000;
+  const remaining = () => deadline - store.serverNow();
+  const isOpen = z.status === "open" && remaining() > 0;
+  const revealed = z.status === "revealed";
+  const answer = toList(z.answer);
+  const mine = ans ? toList(ans.c) : order;
+  const editing = isOpen && !ans;
+
+  const rows = slots.map((num, k) => {
+    const it = mine[k];
+    const name = it != null && it >= 0 ? items[it] : null;
+    let cls = "oslot", extra = "";
+    if (revealed) {
+      const ok = name != null && name === items[answer[k]];
+      cls += ok ? " right" : " wrong";
+      extra = ok ? `<span class="omark">✓</span>` : `<span class="ofix">✗ ${esc(items[answer[k]])}</span>`;
+    }
+    return `<div class="${cls}" data-slot="${k}">
+      <span class="onum">Pub ${num}</span>
+      ${name != null ? `<span class="oname">${esc(name)}</span>` : `<span class="oname empty">${editing ? "tap a pub above" : "—"}</span>`}
+      ${editing && name != null ? `<span class="ohandle" data-drag="${k}" aria-label="Drag to move">⠿</span><button class="ox" data-unplace="${k}" aria-label="Remove">✕</button>` : ""}
+      ${extra}
+    </div>`;
+  }).join("");
+
+  const placed = new Set(order.filter((x) => x >= 0));
+  const pool = editing ? items.map((name, j) => (placed.has(j) ? "" : `<button class="ochip" data-place="${j}">${esc(name)}</button>`)).join("") : "";
+  const full = order.every((x) => x >= 0);
+
+  let status = "";
+  if (revealed) {
+    const r = z.results?.[me.id];
+    status = r ? `<div class="result ${r.pts ? "good" : "bad"}">${r.right === n ? "🏆 Perfect! " : ""}${r.right}/${n} in the right spot: +${r.pts.toLocaleString()} points</div>`
+               : `<div class="result bad">You didn't submit an order.</div>`;
+  } else if (ans) status = `<div class="result" style="background:var(--card)">🔒 Locked in. Wait for the reveal…</div>`;
+  else if (!isOpen) status = `<div class="result bad">⏰ Time's up!</div>`;
+
+  $quiz.innerHTML = `<div class="inner">${head}
+    ${editing ? `<div class="secs" id="secs" style="font-size:32px"></div><div class="timer" id="bar"><i></i></div>
+      <p class="muted" style="margin:0;font-size:14px">Tap the pubs in the order you visited them. Drag ⠿ to swap two, or ✕ to take one out.</p>` : ""}
+    ${editing && !full ? `<div class="opool">${pool}</div>` : ""}
+    <div class="olist">${rows}</div>
+    ${editing ? `<button class="btn block" id="submitOrder" ${full ? "" : "disabled"}>${full ? "Lock in my order" : `Place ${order.filter((x) => x < 0).length} more`}</button>` : ""}
+    ${status}
+  </div>`;
+
+  if (!editing) return;
+  $quiz.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => {
+    const k = order.indexOf(-1); if (k < 0) return;
+    order[k] = Number(b.dataset.place); saveOrder(); renderQuiz();
+  }));
+  $quiz.querySelectorAll("[data-unplace]").forEach((b) => (b.onclick = () => { order[Number(b.dataset.unplace)] = -1; saveOrder(); renderQuiz(); }));
+  document.getElementById("submitOrder").onclick = () => { if (confirm("Lock in this order? You can't change it after.")) submitOrder(); };
+  $quiz.querySelectorAll("[data-drag]").forEach((h) => (h.onpointerdown = (e) => startDrag(e, Number(h.dataset.drag))));
+
+  const total = (z.duration || 180) * 1000;
+  const upd = () => {
+    const r = remaining(), secs = document.getElementById("secs"), bar = document.getElementById("bar");
+    if (!secs) return;
+    const left = Math.max(0, Math.ceil(r / 1000));
+    secs.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    bar.firstElementChild.style.width = `${Math.max(0, Math.min(100, (r / total) * 100))}%`;
+    bar.classList.toggle("low", r < 15000);
+    if (r <= 0 && !drag) { clearInterval(tick); tick = null; if (order.some((x) => x >= 0)) submitOrder(true); else renderQuiz(); }
+  };
+  upd(); tick = setInterval(upd, 250);
+}
+
+let submitting = false;
+async function submitOrder(auto) {
+  const z = S.quiz;
+  if (submitting || S.myAnswer || !z) return;
+  submitting = true;
+  S.myAnswer = { c: order.slice(), pending: true }; renderQuiz();
+  try { await store.set(`answers/${z.key}/${me.id}`, { c: order.slice(), at: store.TS }); }
+  catch (e) { console.warn("order rejected", e); }
+  submitting = false;
+  if (auto) console.log("auto-submitted at time-up");
+}
+
+// Drag a placed pub onto another slot to swap them.
+function startDrag(e, from) {
+  e.preventDefault();
+  const row = $quiz.querySelector(`[data-slot="${from}"]`);
+  const ghost = row.cloneNode(true); ghost.classList.add("oghost");
+  const r0 = row.getBoundingClientRect();
+  ghost.style.width = r0.width + "px"; document.body.appendChild(ghost);
+  row.classList.add("dragging");
+  drag = { from, to: from, dy: e.clientY - r0.top, x: r0.left };
+  const move = (ev) => {
+    ghost.style.transform = `translate(${drag.x}px, ${ev.clientY - drag.dy}px)`;
+    $quiz.querySelectorAll(".oslot").forEach((el) => el.classList.remove("over"));
+    const under = document.elementsFromPoint(r0.left + 20, ev.clientY).find((el) => el.dataset?.slot !== undefined && !el.classList.contains("oghost"));
+    if (under) { drag.to = Number(under.dataset.slot); under.classList.add("over"); }
+    // auto-scroll near edges
+    if (ev.clientY < 80) $quiz.scrollBy(0, -12); else if (ev.clientY > innerHeight - 80) $quiz.scrollBy(0, 12);
+  };
+  const up = () => {
+    removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+    ghost.remove();
+    const { from: a, to: b } = drag; drag = null;
+    if (a !== b) { [order[a], order[b]] = [order[b], order[a]]; saveOrder(); }
+    renderQuiz();
+  };
+  move(e);
+  addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 }
