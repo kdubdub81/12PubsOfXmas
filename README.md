@@ -31,7 +31,7 @@ Quiz questions are in `questions.js`.
 ## 4. Before the night
 
 1. Open the admin page, enter the PIN, and tap **Load the 12 pubs**.
-2. Edit each pub's challenge. Pub 4 runs the Ireland quiz (all 20 questions) and Pub 12 runs the final **Name the Pubs** quiz. Change which pubs run them with **Edit → Type**.
+2. Edit each pub's challenge. Pub 5 runs the Ireland quiz (all 20 questions) and Pub 12 runs the final **Name the Pubs** quiz. Change which pubs run them with **Edit → Type**.
 3. Do a test run with a couple of phones, then go to **Players → Reset All**. This removes everyone and wipes all scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept. (**Restore default pubs** is the small button underneath if you ever want the original placeholder pubs back.)
 
 ## On the night
