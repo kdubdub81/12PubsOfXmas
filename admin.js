@@ -1,6 +1,7 @@
 import * as store from "./store.js";
 import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS, PUB_LIST, PENALTY_POINTS } from "./config.js";
 import { ROUNDS } from "./questions.js";
+import { playFinale } from "./finale.js";
 import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties } from "./common.js";
 
 const $app = document.getElementById("app");
@@ -588,10 +589,26 @@ function finaleCard() {
   if (f) return `<div class="card finale-card"><h2 style="margin-top:0">🏆 Results are showing</h2>
       <p class="muted">Everyone's phone is playing the podium. Scores were frozen when you pressed the button.</p>
       <div class="row wrapr"><button class="btn" data-act="finale">Show again with latest scores</button>
-      <button class="btn ghost" data-act="hidefinale">Hide results</button></div></div>`;
+      <button class="btn ghost" data-act="hidefinale">Hide results</button></div>
+      <button class="btn ghost small" data-act="previewfinale" style="margin-top:10px">👀 Preview on this phone only</button></div>`;
   return `<div class="card finale-card"><h2 style="margin-top:0">🏆 End of the night</h2>
       <p class="muted">After the last pub, press this to play the podium on everyone's phones: bronze, silver, gold, and the wooden spoon.</p>
-      <button class="btn block" data-act="finale">🏆 Show results</button></div>`;
+      <button class="btn block" data-act="finale">🏆 Show results</button>
+      <button class="btn ghost block" data-act="previewfinale" style="margin-top:10px">👀 Test the ending (only on this phone)</button></div>`;
+}
+
+// Plays the podium on the admin's screen only. Uses the real scoreboard when there are at least
+// 4 people (enough for the wooden spoon), otherwise made-up names so you can see every part.
+function previewFinale() {
+  let rows = scoreboard(S.players, S.points).map(({ id, name, total, rank }) => ({ id, name, total, rank }));
+  let label = "Preview: only you can see this";
+  if (new Set(rows.map((r) => r.total)).size < 4) {
+    const sample = [["Rachel", 12650], ["Ken", 11900], ["Dave", 11200], ["Mark", 11200], ["Sue", 10450], ["Tom", 9800], ["Jo", 8350]];
+    rows = sample.map(([name, total]) => ({ id: name, name, total }));
+    rows.forEach((r, i) => (r.rank = i && r.total === rows[i - 1].total ? rows[i - 1].rank : i + 1));
+    label = "Preview with sample names: only you can see this";
+  }
+  playFinale(document.getElementById("finale"), rows, null, null, { label, replay: true });
 }
 
 async function showFinale() {
@@ -623,6 +640,7 @@ async function act(a, d) {
     case "openorder": await openOrder(); break;
     case "qedit": case "qadd": case "qdel": case "qup": case "qdown": case "qcancel": case "qrestore": case "qsave": await qeditAct(a, d); break;
     case "finale": await showFinale(); break;
+    case "previewfinale": previewFinale(); break;
     case "hidefinale": await store.set("quizLog/finale", null); toast("Results hidden"); break;
     case "unlock": await store.update("/", { [`pubs/${i}/unlocked`]: true, [`pubs/${i}/unlockedAt`]: store.TS }); break;
     case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;

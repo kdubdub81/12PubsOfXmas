@@ -1,4 +1,5 @@
 import * as store from "./store.js";
+import { playFinale } from "./finale.js";
 import { CRAWL_NAME, WITNESS_MAX_PER_PUB, PENALTY_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN } from "./config.js";
 import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties, penaltyStatus, penaltyCheck, lastUnlockAt } from "./common.js";
 
@@ -309,7 +310,7 @@ function ladderHtml(qid) {
     }).join("")}</div></div>`;
 }
 
-// ---------- final results: podium presentation ----------
+// ---------- final results: podium presentation (finale.js) ----------
 let finaleShown = null;
 function renderFinale(force = false) {
   const f = S.finale;
@@ -317,38 +318,7 @@ function renderFinale(force = false) {
   if (!f || !f.rows || (!force && String(f.at) === seen)) { $fin.classList.add("hidden"); $fin.innerHTML = ""; finaleShown = null; return; }
   if (!force && finaleShown === f.at) return; // already playing this one
   finaleShown = f.at;
-  const rows = toList(f.rows).filter(Boolean);
-  // Places go by score: everyone on the top score shares gold, the next score is silver, then bronze.
-  const levels = [...new Set(rows.map((r) => r.total))].sort((a, b) => b - a);
-  const group = (lvl) => (lvl === undefined ? [] : rows.filter((r) => r.total === lvl));
-  const [g1, g2, g3] = [group(levels[0]), group(levels[1]), group(levels[2])];
-  const spoon = levels.length > 3 ? group(levels[levels.length - 1]) : [];
-  const meId = me?.id;
-  const names = (g) => g.map((r) => `<span class="${r.id === meId ? "me" : ""}">${esc(r.name)}</span>`).join(" &amp; ");
-  const step = (g, place, medal, metal) => `<div class="step s${place} ${g.length ? "" : "empty"}">
-      <div class="who"><div class="medal ${metal}">${medal}</div><div class="nm">${g.length ? names(g) : "—"}</div>
-        ${g.length ? `<div class="sc">${g[0].total.toLocaleString()}</div>` : ""}</div>
-      <div class="block"><span>${place}</span></div></div>`;
-  const mine = rows.find((r) => r.id === meId);
-  const ord = (n) => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || "th");
-  const confetti = Array.from({ length: 70 }, (_, k) => {
-    const colors = ["#e6b94c", "#5fd08a", "#ef6b5b", "#3f7fd6", "#f4ecd8", "#d9a521"];
-    return `<i style="left:${Math.random() * 100}%;background:${colors[k % colors.length]};animation-delay:${(6.3 + Math.random() * 1.2).toFixed(2)}s;animation-duration:${(2.4 + Math.random() * 1.6).toFixed(2)}s;transform:rotate(${Math.round(Math.random() * 360)}deg)"></i>`;
-  }).join("");
-  $fin.innerHTML = `<div class="confetti">${confetti}</div>
-    <div class="fin-inner">
-      <div class="fin-title"><div class="sub">🎄 ${esc(CRAWL_NAME)} 🍺</div><h1>And the winners are…</h1></div>
-      <div class="podium">${step(g2, 2, "🥈", "silver")}${step(g1, 1, "🥇", "gold")}${step(g3, 3, "🥉", "bronze")}</div>
-      ${spoon.length ? `<div class="spoon"><div class="sp">🥄</div><div><div class="lbl">Wooden spoon</div><div class="nm">${names(spoon)}</div><div class="sc">${spoon[0].total.toLocaleString()} points</div></div></div>` : ""}
-      ${mine ? `<div class="fin-me">You finished <b>${ord(mine.rank)}</b> with <b>${mine.total.toLocaleString()}</b> points</div>` : ""}
-      <div class="fin-list card">${rows.map((r) => `<div class="score ${r.id === meId ? "me" : ""}"><div class="rank">${medal(r.rank)}</div><div class="name">${esc(r.name)}</div><div class="pts">${r.total.toLocaleString()}</div></div>`).join("")}</div>
-      <button class="btn block fin-close" id="finClose">Close</button>
-    </div>`;
-  $fin.classList.remove("hidden");
-  // restart the animations from the top
-  $fin.querySelectorAll(".fin-inner, .confetti").forEach((el) => { el.style.animation = "none"; void el.offsetHeight; el.style.animation = ""; });
-  $fin.scrollTop = 0;
-  document.getElementById("finClose").onclick = () => { localStorage.setItem("crawl_finale_seen", String(f.at)); $fin.classList.add("hidden"); $fin.innerHTML = ""; finaleShown = null; };
+  playFinale($fin, toList(f.rows).filter(Boolean), me?.id, () => { localStorage.setItem("crawl_finale_seen", String(f.at)); finaleShown = null; });
 }
 
 // ---------- quiz overlay ----------
