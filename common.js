@@ -7,10 +7,11 @@ export const slug = (name) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "
 
 export const toList = (obj) => (Array.isArray(obj) ? obj : Object.values(obj || {}));
 
-// Fastest-finger points: correct answers score 1000 at 0 s, sliding to 500 at the buzzer.
+// Fastest-finger points: a correct answer scores QUIZ_MAX_POINTS if instant, sliding to half that at the buzzer.
+export const QUIZ_MAX_POINTS = 250;
 export function pointsFor(ms, durationMs) {
   const frac = Math.min(Math.max(ms / durationMs, 0), 1);
-  return Math.round(1000 - 500 * frac);
+  return Math.round(QUIZ_MAX_POINTS * (1 - 0.5 * frac));
 }
 
 // Builds the ranked scoreboard: [{id, name, total, rank}]

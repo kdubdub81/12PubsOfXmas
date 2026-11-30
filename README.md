@@ -51,7 +51,7 @@ Quiz questions are in `questions.js`.
   - Tap **Next question →** and repeat. When the round is finished, tap **End quiz round**.
 - **Real pub names:** when you tap **Arrived — unlock**, the admin page asks for the pub's real name. Only the admin page shows it, and you can add or change it later with **Enter real name** on the pub card. Guests only ever see "Pub 1", "Pub 2" and so on.
 - **Final quiz (Pub 12):** Quiz tab → pick **Name the Pubs** → **Start** → choose a time limit → **Open answers**. Each phone gets the real names, shuffled. Guests tap them in order and drag ⠿ to swap any two. When time runs out, whatever they've placed is submitted automatically. Scoring: 500 points for each pub in exactly the right spot, plus a 1,000 bonus for a perfect order.
-- **Scoring:** a correct answer scores 1,000 points if it's instant, sliding down to 500 at the buzzer. A wrong or missing answer scores 0. The timing comes from Firebase's server clock, so a phone with the wrong time can't cheat.
+- **Scoring:** a correct Ireland answer scores 250 points if it's instant, sliding down to 125 at the buzzer. A wrong or missing answer scores 0. The timing comes from Firebase's server clock, so a phone with the wrong time can't cheat.
 - **Manual points (optional):** Players tab → **±** next to a name to add points (or take them away) for any challenge.
 - If someone swaps phones or their browser forgets them, they open the link and tap their name again.
 

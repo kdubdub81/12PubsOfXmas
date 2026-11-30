@@ -214,7 +214,7 @@ function renderQuiz() {
   if (z.status === "lobby") {
     $quiz.innerHTML = `<div class="inner">${head}
       <div class="big-msg"><div class="emoji">🧠</div><h2>Quiz time</h2>
-      <p class="muted">Questions will pop up here. Answer fast — correct answers score up to 1,000 points, and the quicker you are the more you get.</p>
+      <p class="muted">Questions will pop up here. Answer fast — correct answers score up to 250 points, and the quicker you are the more you get.</p>
       <p class="muted">Waiting for the first question…</p></div></div>`;
     return;
   }
