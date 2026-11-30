@@ -24,7 +24,7 @@ export const STARTING_POINTS = 10000;
 // All-night rules (challenges set to "No witness required"): anyone can penalise a rule-breaker at any time.
 export const PENALTY_POINTS = 500;        // deducted per penalty
 export const PENALTY_IN_A_ROW = 3;        // a player can give this many penalties in a row...
-export const PENALTY_COOLDOWN_MIN = 15;   // ...then must wait this many minutes before the next
+export const PENALTY_COOLDOWN_MIN = 10;   // ...then must wait this many minutes before the next
 export const PENALTY_SAME_RULE_MIN = 5;   // the same person can't be penalised for the same rule again within this many minutes (stops pile-ons)
 
 // The real pubs, in planned order. Guests only ever see "Pub 1", "Pub 2"...
