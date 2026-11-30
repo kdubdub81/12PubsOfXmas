@@ -467,7 +467,7 @@ async function act(a, d) {
       await store.update("/", upd); break;
     }
     case "resetall": {
-      if (prompt("Type RESET to wipe EVERYTHING: all people, scores, verdicts and quiz progress. Pubs go back to the defaults.") !== "RESET") return;
+      if (!confirm("Are you sure?\n\nThis wipes everything: all people, scores, verdicts, quiz progress and real pub names. Pubs go back to the defaults.")) return;
       await store.update("/", {
         players: null, points: null, witness: null, quiz: null, quizLog: null, current: null,
         pubs: DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false })),
