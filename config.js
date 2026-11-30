@@ -19,17 +19,18 @@ export const firebaseConfig = {
 
 // Starting list of pubs. You can also edit names and challenges live from the admin page.
 // type: "challenge" or "quiz". For quiz pubs, round = which round in questions.js.
+// witness (challenge pubs): "complete" = witnesses tick off completions (+500), "fail" = witnesses catch failures (−500).
 export const DEFAULT_PUBS = [
-  { name: "Pub 1",  type: "challenge", challenge: "Challenge for pub 1 goes here." },
-  { name: "Pub 2",  type: "challenge", challenge: "Challenge for pub 2 goes here." },
-  { name: "Pub 3",  type: "challenge", challenge: "Challenge for pub 3 goes here." },
+  { name: "Pub 1",  type: "challenge", witness: "complete", challenge: "Challenge for pub 1 goes here." },
+  { name: "Pub 2",  type: "challenge", witness: "complete", challenge: "Challenge for pub 2 goes here." },
+  { name: "Pub 3",  type: "challenge", witness: "complete", challenge: "Challenge for pub 3 goes here." },
   { name: "Pub 4",  type: "quiz", round: 1, challenge: "Quiz time! Questions will pop up on your phone — fastest correct answer scores the most." },
-  { name: "Pub 5",  type: "challenge", challenge: "Challenge for pub 5 goes here." },
-  { name: "Pub 6",  type: "challenge", challenge: "Challenge for pub 6 goes here." },
-  { name: "Pub 7",  type: "challenge", challenge: "Challenge for pub 7 goes here." },
-  { name: "Pub 8",  type: "challenge", challenge: "Challenge for pub 8 goes here." },
+  { name: "Pub 5",  type: "challenge", witness: "complete", challenge: "Challenge for pub 5 goes here." },
+  { name: "Pub 6",  type: "challenge", witness: "complete", challenge: "Challenge for pub 6 goes here." },
+  { name: "Pub 7",  type: "challenge", witness: "complete", challenge: "Challenge for pub 7 goes here." },
+  { name: "Pub 8",  type: "challenge", witness: "complete", challenge: "Challenge for pub 8 goes here." },
   { name: "Pub 9",  type: "quiz", round: 2, challenge: "Quiz round two! Phones out." },
-  { name: "Pub 10", type: "challenge", challenge: "Challenge for pub 10 goes here." },
-  { name: "Pub 11", type: "challenge", challenge: "Challenge for pub 11 goes here." },
-  { name: "Pub 12", type: "challenge", challenge: "Challenge for pub 12 goes here." },
+  { name: "Pub 10", type: "challenge", witness: "complete", challenge: "Challenge for pub 10 goes here." },
+  { name: "Pub 11", type: "challenge", witness: "complete", challenge: "Challenge for pub 11 goes here." },
+  { name: "Pub 12", type: "challenge", witness: "complete", challenge: "Challenge for pub 12 goes here." },
 ];

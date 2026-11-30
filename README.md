@@ -38,7 +38,8 @@ Quiz questions are in `questions.js`.
 
 - **First pub:** Players tab → type each person's name as they arrive and press **Add**. Once everyone is in, copy the link and send it to the group.
 - **Guests:** open the link → tap their own name (the phone remembers it) → pick their partner, or **No partner :-(**. Picking a partner links both people, so the partner skips that step. You can also set or fix partners from the admin Players tab.
-- **Witnessing:** once a pub is unlocked, each player can open **Witness challenges** and mark another person ✅ Done (+500) or ❌ Failed (−500).
+- **Setting challenges:** admin page → **Pubs** tab → **Edit** on a pub. Type the challenge and choose what people witness: **completions** (+500 each) or **failures** (−500 each). Note: **Reset All** puts the pubs back to `config.js`, so anything typed on the admin page is lost on reset.
+- **Witnessing:** once a pub is unlocked, players open **Witness completions** (or **Witness failures**) under it and tap the person they saw. That one button gives +500 or −500, depending on how the challenge is set up.
   - Each person can only be judged once per pub. The first verdict counts.
   - You can't judge yourself or your partner.
   - You can't judge the same person at two consecutive pubs (pub 3 then pub 4). You can judge them again a pub later.

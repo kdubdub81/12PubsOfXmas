@@ -41,3 +41,6 @@ export function witnessCheck(me, target, pub, players, witness) {
   if (witness?.[pub - 1]?.[target]?.by === me) return { ok: false, why: "You judged them at the last pub" };
   return { ok: true };
 }
+
+// Each challenge pub is judged one way only: "complete" (+500 when witnessed) or "fail" (−500 when witnessed).
+export const witnessMode = (pub) => (pub?.witness === "fail" ? "fail" : "complete");

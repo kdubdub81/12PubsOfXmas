@@ -1,6 +1,6 @@
 import * as store from "./store.js";
 import { CRAWL_NAME } from "./config.js";
-import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, WITNESS_POINTS } from "./common.js";
+import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS } from "./common.js";
 
 document.title = CRAWL_NAME;
 const $app = document.getElementById("app");
@@ -105,7 +105,7 @@ function render() {
   $app.querySelectorAll("[data-toggle]").forEach((b) => (b.onclick = () => {
     const i = Number(b.dataset.toggle); S.open[i] = !isOpen(i); render();
   }));
-  $app.querySelectorAll("[data-judge]").forEach((b) => (b.onclick = () => judge(Number(b.dataset.pub), b.dataset.judge, b.dataset.r)));
+  $app.querySelectorAll("[data-judge]").forEach((b) => (b.onclick = () => judge(Number(b.dataset.pub), b.dataset.judge)));
   $app.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = () => undo(Number(b.dataset.pub), b.dataset.undo)));
   document.getElementById("leave").onclick = () => {
     if (!confirm("Switch to a different name on this phone?")) return;
@@ -136,7 +136,7 @@ function pubsHtml(pubs) {
           ${unlocked
             ? `<div class="challenge">${esc(p.challenge)}</div>
                ${quiz ? "" : `<button class="witness-toggle" data-toggle="${i}">
-                  ${isOpen(i) ? "▾" : "▸"} Witness challenges <span class="muted">(${judged}/${total} judged)</span></button>
+                  ${isOpen(i) ? "▾" : "▸"} ${witnessMode(p) === "fail" ? "Witness failures" : "Witness completions"} <span class="muted">(${judged}/${total} judged)</span></button>
                   ${isOpen(i) ? witnessHtml(i) : ""}`}`
             : `<div class="muted">🔒 Challenge unlocks when you get there</div>`}
         </div>
@@ -145,6 +145,7 @@ function pubsHtml(pubs) {
 }
 
 function witnessHtml(pub) {
+  const mode = witnessMode(toList(S.pubs)[pub]);
   const rows = Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, p]) => {
     const chk = witnessCheck(me.id, id, pub, S.players, S.witness);
     let right;
@@ -156,13 +157,18 @@ function witnessHtml(pub) {
     }
     if (!chk.ok) return `<div class="wrow off"><div class="wname">${esc(p.name)}<div class="wsub">${esc(chk.why)}</div></div></div>`;
     return `<div class="wrow"><div class="wname">${esc(p.name)}</div>
-      <button class="jbtn done" data-judge="${esc(id)}" data-pub="${pub}" data-r="done">✅ Done</button>
-      <button class="jbtn fail" data-judge="${esc(id)}" data-pub="${pub}" data-r="fail">❌ Failed</button></div>`;
+      ${mode === "fail"
+        ? `<button class="jbtn fail" data-judge="${esc(id)}" data-pub="${pub}">❌ Failed −500</button>`
+        : `<button class="jbtn done" data-judge="${esc(id)}" data-pub="${pub}">✅ Completed +500</button>`}</div>`;
   });
-  return `<div class="wlist">${rows.join("")}</div>`;
+  const hint = mode === "fail"
+    ? "Catch someone failing this challenge? Tap their name: −500 to them."
+    : "Seen someone complete this challenge? Tap their name: +500 to them.";
+  return `<p class="muted" style="font-size:13px;margin:8px 0 0">${hint}</p><div class="wlist">${rows.join("")}</div>`;
 }
 
-async function judge(pub, target, r) {
+async function judge(pub, target) {
+  const r = witnessMode(toList(S.pubs)[pub]) === "fail" ? "fail" : "done";
   const chk = witnessCheck(me.id, target, pub, S.players, S.witness);
   if (!chk.ok) return;
   const name = S.players[target].name;

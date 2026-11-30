@@ -1,7 +1,7 @@
 import * as store from "./store.js";
 import { CRAWL_NAME, ADMIN_PIN, DEFAULT_PUBS } from "./config.js";
 import { ROUNDS } from "./questions.js";
-import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS } from "./common.js";
+import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode } from "./common.js";
 
 const $app = document.getElementById("app");
 const S = {
@@ -75,13 +75,14 @@ function pubsTab() {
   const pubs = toList(S.pubs);
   if (!pubs.length) return `<div class="card"><p>No pubs set up yet.</p>
     <button class="btn" data-act="seed">Load the ${DEFAULT_PUBS.length} pubs from config.js</button></div>`;
-  return `<p class="muted" style="margin-top:0">Tap <b>Arrived</b> when the group gets to a pub — it unlocks that challenge and marks it as "You are here" on everyone's phone.</p>` +
+  return `<p class="muted" style="margin-top:0">Tap <b>Edit</b> on a pub to set its challenge and whether people witness completions (+500) or failures (−500). Tap <b>Arrived</b> when the group gets there — it unlocks the challenge on everyone's phone.</p>` +
     pubs.map((p, i) => `
     <div class="card pub ${S.current === i ? "current" : ""}">
       <div class="num">${i + 1}</div>
       <div style="flex:1;min-width:0">
         <h3>${esc(p.name)}
-          ${p.type === "quiz" ? `<span class="tag quiz">Quiz · round ${esc(p.round)}</span>` : ""}
+          ${p.type === "quiz" ? `<span class="tag quiz">Quiz · round ${esc(p.round)}</span>`
+            : witnessMode(p) === "fail" ? '<span class="tag wfail">Witness fails −500</span>' : '<span class="tag wdone">Witness completions +500</span>'}
           ${p.unlocked ? '<span class="tag">Unlocked</span>' : '<span class="tag">🔒 Locked</span>'}
           ${S.current === i ? '<span class="tag here">Here</span>' : ""}</h3>
         <div class="challenge muted">${esc(p.challenge)}</div>
@@ -122,6 +123,13 @@ function editForm(i) {
         <select id="ef-type"><option value="challenge">Challenge</option><option value="quiz">Quiz</option></select>
         <select id="ef-round">${rounds.map((r) => `<option value="${r}">Round ${r}</option>`).join("")}</select>
       </div>
+      <div id="ef-wbox">
+        <label class="muted">What do people witness?</label>
+        <select id="ef-w">
+          <option value="complete">Completions: witness ticks it off as done, +500 points</option>
+          <option value="fail">Failures: witness catches them failing, −500 points</option>
+        </select>
+      </div>
       <label class="muted">Challenge / instructions (shown when unlocked)</label>
       <textarea id="ef-ch" rows="5">${esc(p.challenge)}</textarea>
       <div class="row wrapr" style="margin-top:6px">
@@ -132,12 +140,15 @@ function editForm(i) {
       </div>
     </form>`;
   const type = document.getElementById("ef-type"), round = document.getElementById("ef-round");
-  type.value = p.type || "challenge"; round.value = String(p.round || rounds[0]);
-  const sync = () => (round.style.display = type.value === "quiz" ? "" : "none"); sync(); type.onchange = sync;
+  const wsel = document.getElementById("ef-w"), wbox = document.getElementById("ef-wbox");
+  type.value = p.type || "challenge"; round.value = String(p.round || rounds[0]); wsel.value = witnessMode(p);
+  const sync = () => { const q = type.value === "quiz"; round.style.display = q ? "" : "none"; wbox.style.display = q ? "none" : ""; };
+  sync(); type.onchange = sync;
   document.getElementById("ef").onsubmit = async (e) => {
     e.preventDefault();
     const np = { ...p, name: document.getElementById("ef-name").value.trim(), type: type.value, challenge: document.getElementById("ef-ch").value };
-    if (np.type === "quiz") np.round = Number(round.value); else delete np.round;
+    if (np.type === "quiz") { np.round = Number(round.value); delete np.witness; }
+    else { delete np.round; np.witness = wsel.value; }
     await store.set(`pubs/${i}`, np);
     S.editing = null; toast("Saved"); render();
   };
@@ -327,7 +338,7 @@ async function act(a, d) {
     case "unlock": await store.set(`pubs/${i}/unlocked`, true); break;
     case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;
     case "edit": S.editing = i; editForm(i); break;
-    case "addpub": await store.set(`pubs/${pubs.length}`, { name: `Pub ${pubs.length + 1}`, type: "challenge", challenge: "", unlocked: false }); break;
+    case "addpub": await store.set(`pubs/${pubs.length}`, { name: `Pub ${pubs.length + 1}`, type: "challenge", witness: "complete", challenge: "", unlocked: false }); break;
     case "goquiz": S.round = d.round; S.tab = "quiz"; render(); break;
     case "startround": {
       const R = ROUNDS[S.round];

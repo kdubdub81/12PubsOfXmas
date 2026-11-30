@@ -169,3 +169,5 @@ nav.tabs button.on { background: var(--gold); color: #1b1404; border-color: var(
 .verdict { font-weight: 800; font-size: 14px; flex: none; }
 .verdict.done { color: var(--good); }
 .verdict.fail { color: var(--bad); }
+.tag.wdone { background: #2f8f58; color: #fff; }
+.tag.wfail { background: #b8473b; color: #fff; }
