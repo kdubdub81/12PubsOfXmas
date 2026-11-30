@@ -15,7 +15,7 @@
 ## 2. Edit `config.js`
 
 - `CRAWL_NAME` — the title at the top of the site.
-- `ADMIN_PIN` — the admin page password. Letters and numbers both work.
+- `ADMIN_PIN_HASH` — the admin PIN, stored scrambled. See **Changing the admin PIN** below.
 - `DEFAULT_PUBS` — pub names and challenges. You can also edit these from the admin page on the night.
 
 Quiz questions are in `questions.js`.
@@ -56,3 +56,15 @@ Quiz questions are in `questions.js`.
 - If someone swaps phones or their browser forgets them, they open the link and tap their name again.
 
 The admin page shows the correct answer, so whoever runs the quiz shouldn't also play it.
+
+## Changing the admin PIN
+
+The PIN isn't stored in the code, only a scrambled version (a SHA-256 hash). To set a new one, run this in Terminal on a Mac, replacing `NEWPIN`:
+
+```
+printf '%s' '12pubsofxmas:NEWPIN' | shasum -a 256 | cut -d' ' -f1
+```
+
+Paste the long string it prints into `ADMIN_PIN_HASH` in `config.js`. Everyone using the admin page will need to enter the new PIN once.
+
+Pick a PIN that isn't short or obvious: the hash hides it from casual readers, but a computer can try short PINs very quickly.

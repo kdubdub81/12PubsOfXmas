@@ -1,5 +1,5 @@
 import * as store from "./store.js";
-import { CRAWL_NAME, ADMIN_PIN, DEFAULT_PUBS } from "./config.js";
+import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS } from "./config.js";
 import { ROUNDS } from "./questions.js";
 import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS } from "./common.js";
 
@@ -11,7 +11,11 @@ const S = {
 let answersUnsub = null, answersKey = null, tick = null, closing = false;
 
 // ---------- PIN gate ----------
-if (localStorage.getItem("crawl_admin") !== ADMIN_PIN) {
+async function hashPin(pin) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("12pubsofxmas:" + pin));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+if (localStorage.getItem("crawl_admin") !== ADMIN_PIN_HASH) {
   $app.innerHTML = `<div class="join"><div class="pint">🔑</div><h1>Admin</h1>
     <form id="pinForm" class="card" style="display:grid;gap:12px;text-align:left">
       <label for="pin" class="muted">Admin PIN</label>
@@ -19,9 +23,10 @@ if (localStorage.getItem("crawl_admin") !== ADMIN_PIN) {
       <button class="btn block">Enter</button>
       <p id="pinErr" class="muted hidden" style="color:var(--bad);margin:0">Wrong PIN</p>
     </form></div>`;
-  document.getElementById("pinForm").onsubmit = (e) => {
+  document.getElementById("pinForm").onsubmit = async (e) => {
     e.preventDefault();
-    if (document.getElementById("pin").value.trim() === ADMIN_PIN) { localStorage.setItem("crawl_admin", ADMIN_PIN); location.reload(); }
+    const h = await hashPin(document.getElementById("pin").value.trim());
+    if (h === ADMIN_PIN_HASH) { localStorage.setItem("crawl_admin", h); location.reload(); }
     else document.getElementById("pinErr").classList.remove("hidden");
   };
 } else start();
