@@ -1,7 +1,7 @@
 import * as store from "./store.js";
-import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS, PUB_LIST } from "./config.js";
+import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS, PUB_LIST, PENALTY_POINTS } from "./config.js";
 import { ROUNDS } from "./questions.js";
-import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS } from "./common.js";
+import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties } from "./common.js";
 
 const $app = document.getElementById("app");
 const S = {
@@ -87,7 +87,8 @@ function pubsTab() {
       <div style="flex:1;min-width:0">
         <h3>${esc(p.name)}
           ${p.type === "quiz" ? `<span class="tag quiz">Quiz · round ${esc(p.round)}</span>`
-            : witnessMode(p) === "fail" ? '<span class="tag wfail">Witness fails −500</span>' : '<span class="tag wdone">Witness completions +500</span>'}
+            : witnessMode(p) === "fail" ? '<span class="tag wfail">Witness fails −500</span>'
+            : witnessMode(p) === "none" ? `<span class="tag wnone">🌙 All-night rule · penalties −${PENALTY_POINTS}</span>` : '<span class="tag wdone">Witness completions +500</span>'}
           ${p.unlocked ? '<span class="tag">Unlocked</span>' : '<span class="tag">🔒 Locked</span>'}
           ${S.current === i ? '<span class="tag here">Here</span>' : ""}</h3>
         <div class="challenge muted">${esc(p.challenge)}</div>
@@ -98,7 +99,8 @@ function pubsTab() {
           <button class="btn small ghost" data-act="edit" data-i="${i}">Edit</button>
           ${p.type === "quiz" ? `<button class="btn small ghost" data-act="goquiz" data-round="${esc(p.round)}">Run quiz →</button>` : ""}
         </div>
-        ${p.type !== "quiz" && p.unlocked ? adminWitness(i) : ""}
+        ${p.type !== "quiz" && p.unlocked && witnessMode(p) !== "none" ? adminWitness(i) : ""}
+        ${witnessMode(p) === "none" && p.type !== "quiz" ? `<div class="muted" style="font-size:13px;margin-top:8px">${p.unlocked ? `Active. ${allPenalties(S.players).filter((x) => x.pub === i).length} penalties so far. See the Players tab for the log.` : "Becomes active when unlocked, and stays active for the rest of the night."}</div>` : ""}
       </div>
     </div>`).join("") +
     `<div class="row"><button class="btn ghost small" data-act="addpub">+ Add pub</button></div>`;
@@ -134,6 +136,7 @@ function editForm(i) {
         <select id="ef-w">
           <option value="complete">Completions: witness ticks it off as done, +500 points</option>
           <option value="fail">Failures: witness catches them failing, −500 points</option>
+          <option value="none">No witness required: all-night rule, anyone can penalise rule-breakers −${PENALTY_POINTS} any time</option>
         </select>
       </div>
       <label class="muted">Challenge / instructions (shown when unlocked)</label>
@@ -388,12 +391,26 @@ function playersTab() {
       <div class="score"><div class="rank">${medal(r.rank)}</div><div class="name">${esc(r.name)}</div><div class="pts">${r.total.toLocaleString()}</div>
         <button class="btn small ghost" data-act="adjust" data-id="${esc(r.id)}" title="Add or remove points">±</button></div>`).join("")
       : `<p class="muted" style="padding:14px;margin:0">—</p>`}</div>
+    ${penaltyLog()}
     <h2>Danger zone</h2>
     <div class="card"><p class="muted" style="margin-top:0"><b>Reset All</b> wipes all people, scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept.</p>
       <div class="row wrapr"><button class="btn danger" data-act="resetall">Reset All</button>
       <button class="btn ghost small" data-act="logout">Log out of admin</button></div>
       <div class="row" style="margin-top:14px"><button class="btn ghost small" data-act="restorepubs" style="font-size:13px;padding:6px 10px">Restore default pubs</button>
       <span class="muted" style="font-size:12px">Replaces your pub challenges with the originals.</span></div></div>`;
+}
+
+// ---------- all-night penalties log ----------
+function penaltyLog() {
+  const list = allPenalties(S.players).reverse();
+  if (!list.length) return "";
+  const pubs = toList(S.pubs);
+  const t = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `<h2>Penalties · ${list.length}</h2>
+    <div class="card" style="padding:0;overflow:hidden">${list.map((x) => `
+      <div class="score"><div class="name">${esc(S.players[x.t]?.name || "?")} <span class="muted" style="font-weight:400">−${PENALTY_POINTS}</span>
+        <div class="wsub">Pub ${x.pub + 1} rule · by ${esc(S.players[x.by]?.name || "?")} · ${t(x.at)}</div></div>
+        <button class="btn small ghost" data-act="clearpen" data-by="${esc(x.by)}" data-id="${esc(x.id)}" title="Clear penalty">✕</button></div>`).join("")}</div>`;
 }
 
 async function addPerson(name) {
@@ -510,10 +527,18 @@ async function act(a, d) {
       if (n) await store.set(`points/${d.id}/manual_${Date.now()}`, Math.round(n));
       break;
     }
+    case "clearpen": {
+      const x = S.players[d.by]?.pens?.[d.id];
+      if (!x) return;
+      if (!confirm(`Clear this penalty? ${S.players[x.t]?.name || "They"} get ${PENALTY_POINTS} points back.`)) return;
+      await store.update("/", { [`players/${d.by}/pens/${d.id}`]: null, [`points/${x.t}/pen_${d.id}`]: null });
+      toast("Penalty cleared"); break;
+    }
     case "kick": {
       const p = S.players[d.id];
-      if (!confirm(`Remove ${p?.name}? Their points are removed too.`)) return;
+      if (!confirm(`Remove ${p?.name}? Their points, and any penalties they gave, are removed too.`)) return;
       const upd = { [`players/${d.id}`]: null, [`points/${d.id}`]: null };
+      Object.entries(p?.pens || {}).forEach(([pid, x]) => { if (x?.t && x.t !== d.id) upd[`points/${x.t}/pen_${pid}`] = null; });
       if (p?.partner && p.partner !== "none" && S.players[p.partner]) upd[`players/${p.partner}/partner`] = null;
       await store.update("/", upd); break;
     }

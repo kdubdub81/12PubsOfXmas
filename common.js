@@ -1,4 +1,4 @@
-import { STARTING_POINTS } from "./config.js";
+import { STARTING_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN, PENALTY_SAME_RULE_MIN } from "./config.js";
 
 export const LETTERS = ["A", "B", "C", "D"];
 
@@ -46,7 +46,47 @@ export function witnessCheck(me, target, pub, players, witness) {
 }
 
 // Each challenge pub is judged one way only: "complete" (+500 when witnessed) or "fail" (−500 when witnessed).
-export const witnessMode = (pub) => (pub?.witness === "fail" ? "fail" : "complete");
+export const witnessMode = (pub) => (pub?.witness === "fail" ? "fail" : pub?.witness === "none" ? "none" : "complete");
+
+// ---------- all-night penalties ----------
+// Each penalty is stored with the person who gave it: players/{giver}/pens/{id} = { t: target, pub, at }
+// and deducted from the target: points/{target}/pen_{id} = -PENALTY_POINTS.
+export function allPenalties(players) {
+  const out = [];
+  Object.entries(players || {}).forEach(([by, p]) => Object.entries(p?.pens || {}).forEach(([id, v]) => {
+    if (v) out.push({ id, by, t: v.t, pub: v.pub, at: typeof v.at === "number" ? v.at : Date.now() });
+  }));
+  return out.sort((a, b) => a.at - b.at);
+}
+
+// How many penalties `me` can give right now. { left, until } — until is a server time (ms) when blocked by the cooldown.
+export function penaltyStatus(me, players, now) {
+  const cool = PENALTY_COOLDOWN_MIN * 60000;
+  const mine = allPenalties(players).filter((x) => x.by === me);
+  if (!mine.length) return { left: PENALTY_IN_A_ROW, until: 0 };
+  const last = mine[mine.length - 1];
+  if (now - last.at >= cool) return { left: PENALTY_IN_A_ROW, until: 0 };
+  let streak = 1; // penalties in a row: a gap of a full cooldown or more starts a new run
+  for (let k = mine.length - 1; k > 0 && mine[k].at - mine[k - 1].at < cool; k--) streak++;
+  if (streak >= PENALTY_IN_A_ROW) return { left: 0, until: last.at + cool };
+  return { left: PENALTY_IN_A_ROW - streak, until: 0 };
+}
+
+// Can `me` penalise `target` for the all-night rule at pub index `pub`?
+export function penaltyCheck(me, target, pub, players, now) {
+  if (me === target) return { ok: false, why: "That's you" };
+  const mp = players?.[me]?.partner, tp = players?.[target]?.partner;
+  if (mp === target || tp === me) return { ok: false, why: "Your partner — someone else must catch them" };
+  const all = allPenalties(players);
+  const mine = all.filter((x) => x.by === me);
+  if (mine.length && mine[mine.length - 1].t === target) return { ok: false, why: "You penalised them last — pick someone else first" };
+  const recent = all.filter((x) => x.t === target && x.pub === pub && now - x.at < PENALTY_SAME_RULE_MIN * 60000).pop();
+  if (recent) {
+    const mins = Math.max(1, Math.round((now - recent.at) / 60000));
+    return { ok: false, why: `Already penalised for this ${now - recent.at < 60000 ? "just now" : `${mins} min ago`} by ${players?.[recent.by]?.name || "someone"}` };
+  }
+  return { ok: true };
+}
 
 // Pub-names quiz: points for every pub in exactly the right spot, plus a bonus for a perfect order.
 export const ORDER_POINTS_EACH = 500;

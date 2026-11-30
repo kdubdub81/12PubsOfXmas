@@ -45,6 +45,7 @@ Quiz questions are in `questions.js`.
   - You can't judge yourself or your partner.
   - You can't judge the same person at two consecutive pubs (pub 3 then pub 4). You can judge them again a pub later.
   - Whoever gave a verdict can **undo** it. The admin can see and clear any verdict from the Pubs tab (▸ Verdicts).
+- **All-night rules:** on a pub's **Edit** card, set *What do people witness?* to **No witness required**. Once that pub is unlocked, the rule stays active for the rest of the night and guests get a 🚨 **Penalties** tab: pick the rule, then the person, −500 to them. Limits: not yourself or your partner, not the same person twice in a row, 3 in a row then a 15-minute break, and nobody can be penalised for the same rule twice within 5 minutes. Givers can undo their own; the admin can clear any penalty from the Players tab. Change the numbers with the `PENALTY_` settings in `config.js`.
 - **Arrived at a pub:** Pubs tab → **Arrived — unlock**. Everyone's phone shows the challenge and marks it "You are here".
 - **Quiz:** Pubs tab → **Run quiz →** (or open the Quiz tab) → pick the seconds per question → **Start**. Phones switch to a "Quiz time" screen.
   - Tap **Ask question 1**. The answer is revealed automatically when the timer runs out (or as soon as everyone has answered). Keep the admin page open on your phone, as it does the scoring.

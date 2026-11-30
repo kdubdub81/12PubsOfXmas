@@ -21,6 +21,12 @@ export const firebaseConfig = {
 // Points every player starts the night with.
 export const STARTING_POINTS = 10000;
 
+// All-night rules (challenges set to "No witness required"): anyone can penalise a rule-breaker at any time.
+export const PENALTY_POINTS = 500;        // deducted per penalty
+export const PENALTY_IN_A_ROW = 3;        // a player can give this many penalties in a row...
+export const PENALTY_COOLDOWN_MIN = 15;   // ...then must wait this many minutes before the next
+export const PENALTY_SAME_RULE_MIN = 5;   // the same person can't be penalised for the same rule again within this many minutes (stops pile-ons)
+
 // The real pubs, in planned order. Guests only ever see "Pub 1", "Pub 2"...
 // The admin page picks from this list when you arrive, and the final quiz uses these names.
 export const PUB_LIST = [
@@ -40,7 +46,8 @@ export const PUB_LIST = [
 
 // Starting list of pubs. You can also edit names and challenges live from the admin page.
 // type: "challenge" or "quiz". For quiz pubs, round = which round in questions.js.
-// witness (challenge pubs): "complete" = witnesses tick off completions (+500), "fail" = witnesses catch failures (−500).
+// witness (challenge pubs): "complete" = witnesses tick off completions (+500), "fail" = witnesses catch failures (−500),
+//   "none" = no witness: an all-night rule, and anyone can penalise rule-breakers from the Penalties tab.
 export const DEFAULT_PUBS = [
   { name: "Pub 1",  type: "challenge", witness: "complete", challenge: "Challenge for pub 1 goes here." },
   { name: "Pub 2",  type: "challenge", witness: "complete", challenge: "Challenge for pub 2 goes here." },
