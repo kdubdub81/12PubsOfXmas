@@ -131,7 +131,7 @@ function adminWitness(i) {
   const list = open ? Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, p]) => {
     const v = w[id];
     return `<div class="wrow"><div class="wname">${esc(p.name)}${v ? `<div class="wsub">by ${esc(S.players[v.by]?.name || v.by)}</div>` : ""}</div>
-      ${v ? `<span class="verdict ${v.r}">${v.r === "done" ? "✅ +500" : "❌ −500"}</span>
+      ${v ? `<span class="verdict ${v.r}">${v.r === "done" ? "✅ +500" : "Caught! −500"}</span>
         <button class="btn small ghost" data-act="clearw" data-pub="${i}" data-id="${esc(id)}" title="Clear verdict">✕</button>` : `<span class="muted" style="font-size:13px">waiting</span>`}</div>`;
   }).join("") : "";
   return `<button class="witness-toggle" data-act="togglew" data-i="${i}">${open ? "▾" : "▸"} Verdicts: ${judged}/${total} judged</button>

@@ -156,14 +156,14 @@ function witnessHtml(pub) {
     let right;
     if (chk.done) {
       const by = S.players[chk.done.by]?.name || "someone";
-      right = `<span class="verdict ${chk.done.r}">${chk.done.r === "done" ? "✅ +500" : "❌ −500"}</span>`;
+      right = `<span class="verdict ${chk.done.r}">${chk.done.r === "done" ? "✅ +500" : "Caught! −500"}</span>`;
       const mineTick = chk.done.by === me.id;
       return `<div class="wrow"><div class="wname">${esc(p.name)}<div class="wsub">witnessed by ${mineTick ? "you" : esc(by)}${mineTick ? ` · <button class="linkbtn" data-undo="${esc(id)}" data-pub="${pub}">undo</button>` : ""}</div></div>${right}</div>`;
     }
     if (!chk.ok) return `<div class="wrow off"><div class="wname">${esc(p.name)}<div class="wsub">${esc(chk.why)}</div></div></div>`;
     return `<div class="wrow"><div class="wname">${esc(p.name)}</div>
       ${mode === "fail"
-        ? `<button class="jbtn fail" data-judge="${esc(id)}" data-pub="${pub}">❌ Failed −500</button>`
+        ? `<button class="jbtn fail" data-judge="${esc(id)}" data-pub="${pub}">Caught! −500</button>`
         : `<button class="jbtn done" data-judge="${esc(id)}" data-pub="${pub}">✅ Completed +500</button>`}</div>`;
   });
   const used = Object.values(S.witness?.[pub] || {}).filter((v) => v?.by === me.id).length;
