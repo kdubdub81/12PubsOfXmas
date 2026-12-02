@@ -44,7 +44,6 @@ Quiz questions are in `questions.js`.
   - Each person can only be judged once per pub. The first verdict counts.
   - You can't judge yourself or your partner.
   - Each person can judge at most 2 people per pub (`WITNESS_MAX_PER_PUB` in `config.js`). Undoing a verdict frees the slot.
-  - You can't judge the same person at two consecutive pubs (pub 3 then pub 4). You can judge them again a pub later.
   - Whoever gave a verdict can **undo** it. The admin can see and clear any verdict from the Pubs tab (▸ Verdicts).
 - **All-night rules:** on a pub's **Edit** card, set *What do people witness?* to **No witness required**. Once that pub is unlocked the rule stays active all night, and you're the umpire: on the admin **Points** tab pick the rule, the amount (100 / 250 / 500 / 1,000) and tap **−** or **+** next to the person. Undo any call with ✕. Guests see every call on their Scoreboard tab under *Umpire's calls*. Change the amounts with `UMPIRE_AMOUNTS` in `config.js`.
 - **Arrived at a pub:** Pubs tab → **Arrived — unlock**. Everyone's phone shows the challenge and marks it "You are here".
