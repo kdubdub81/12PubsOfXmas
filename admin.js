@@ -115,6 +115,7 @@ function pubsTab() {
           ${S.current === i && p.unlocked ? "" : `<button class="btn small" data-act="arrive" data-i="${i}">Arrived — unlock</button>`}
           ${p.unlocked ? `<button class="btn small ghost" data-act="lock" data-i="${i}">Lock</button>` : `<button class="btn small ghost" data-act="unlock" data-i="${i}">Unlock only</button>`}
           <button class="btn small ghost" data-act="edit" data-i="${i}">Edit</button>
+          ${p.unlocked ? "" : `<button class="btn small ghost" data-act="delpub" data-i="${i}" title="Remove this pub card">🗑 Remove</button>`}
           ${p.type === "quiz" ? `<button class="btn small ghost" data-act="goquiz" data-round="${esc(p.round)}">Run quiz →</button>` : ""}
         </div>
         ${p.type !== "quiz" && p.unlocked && witnessMode(p) !== "none" ? adminWitness(i) : ""}
@@ -468,7 +469,13 @@ function bind() {
 const usedBy = (pubs, name, i) => { const j = pubs.findIndex((p, k) => k !== i && p?.real === name); return j < 0 ? 0 : j + 1; };
 
 // Planned pub for this stop: the same position in PUB_LIST, or else the first one not used yet.
+// Planned pub for this stop: the next pub on the route after the previous stop's pub
+// (so removing a card or skipping a pub doesn't throw it off), else the same position in PUB_LIST,
+// else the first one not used yet.
 function suggestReal(pubs, i) {
+  const prev = pubs.slice(0, i).map((p) => p?.real).filter(Boolean).pop();
+  const k = prev ? PUB_LIST.indexOf(prev) : -1;
+  if (k >= 0) { const next = PUB_LIST.slice(k + 1).find((n) => !usedBy(pubs, n, i)); if (next) return next; }
   if (PUB_LIST[i] && !usedBy(pubs, PUB_LIST[i], i)) return PUB_LIST[i];
   return PUB_LIST.find((n) => !usedBy(pubs, n, i)) || null;
 }
@@ -481,7 +488,7 @@ function realSelect(pubs, i) {
     return `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}${other ? ` (set for Pub ${other})` : ""}</option>`;
   }).join("");
   return `<select id="real-${i}" data-real="${i}" class="realsel">
-    <option value="" ${cur ? "" : "selected"}>Not set yet${PUB_LIST[i] ? ` (planned: ${esc(PUB_LIST[i])})` : ""}</option>
+    <option value="" ${cur ? "" : "selected"}>Not set yet${suggestReal(pubs, i) ? ` (next on the route: ${esc(suggestReal(pubs, i))})` : ""}</option>
     ${opts}<option value="__other">Other… (type a name)</option></select>`;
 }
 
@@ -638,6 +645,24 @@ async function showFinale() {
   toast("Results are on everyone's phones");
 }
 
+// Removes a pub card that hasn't been reached yet. Pubs after it move up and are renumbered.
+// Only allowed while that pub and every pub after it are still locked with nothing recorded, because
+// verdicts and umpire calls are stored by pub number. The real-pub list (PUB_LIST) is not changed.
+async function deletePub(i) {
+  const pubs = toList(S.pubs), p = pubs[i];
+  if (!p) return;
+  const later = pubs.slice(i);
+  const usedLater = later.some((q) => q?.unlocked) || (S.current !== null && S.current >= i)
+    || Object.keys(S.witness || {}).some((k) => Number(k) >= i && Object.keys(S.witness[k] || {}).length)
+    || umpireCalls(S.players).some((x) => x.pub >= i);
+  if (usedLater) return alert(`${p.name} can't be removed: it, or a pub after it, has already been unlocked or scored. Lock those pubs first, or just skip it.`);
+  const what = p.type === "quiz" ? `the ${allRounds()[p.round]?.title || "quiz"} (you won't be able to run it from a pub card)` : `its challenge${p.challenge ? `: "${String(p.challenge).slice(0, 60)}${p.challenge.length > 60 ? "…" : ""}"` : ""}`;
+  if (!confirm(`Remove ${p.name} and ${what}?\n\nThe pubs after it move up one number. Your list of real pubs stays the same, so you can still pick any of them when you arrive.`)) return;
+  const next = pubs.filter((_, j) => j !== i).map((q, j) => (/^Pub \d+$/.test(q.name || "") ? { ...q, name: `Pub ${j + 1}` } : q));
+  await store.set("pubs", next);
+  toast(`Removed. ${next.length} pubs left`);
+}
+
 async function act(a, d) {
   const i = Number(d.i);
   const pubs = toList(S.pubs);
@@ -664,6 +689,7 @@ async function act(a, d) {
     case "unlock": await store.update("/", { [`pubs/${i}/unlocked`]: true, [`pubs/${i}/unlockedAt`]: store.TS }); break;
     case "lock": await store.update("/", { [`pubs/${i}/unlocked`]: false, ...(S.current === i ? { current: null } : {}) }); break;
     case "edit": S.editing = i; editForm(i); break;
+    case "delpub": await deletePub(i); break;
     case "addpub": await store.set(`pubs/${pubs.length}`, { name: `Pub ${pubs.length + 1}`, type: "challenge", witness: "complete", challenge: "", unlocked: false }); break;
     case "goquiz": S.round = d.round; S.tab = "quiz"; render(); break;
     case "startround": {
