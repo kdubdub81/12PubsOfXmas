@@ -31,8 +31,8 @@ export const UMPIRE_DEFAULT = 500;                 // the one selected to start 
 // The real pubs, in planned order. Guests only ever see "Pub 1", "Pub 2"...
 // The admin page picks from this list when you arrive, and the final quiz uses these names.
 export const PUB_LIST = [
-  "The Hero of Waterloo",
   "Harbour View",
+  "The Hero of Waterloo",
   "The Lord Nelson",
   "Hotel Palisade",
   "Harts Pub",
