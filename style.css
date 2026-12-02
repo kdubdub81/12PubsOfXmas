@@ -277,3 +277,5 @@ nav.tabs button { white-space: nowrap; }
 .seg.on { border-color: var(--gold); background: rgba(230,185,76,.18); color: var(--gold); }
 .plus { color: var(--good); font-weight: 800; }
 .minus { color: var(--bad); font-weight: 800; }
+.wrow.mine { cursor: pointer; outline: 1px dashed var(--line); -webkit-tap-highlight-color: rgba(230,185,76,.2); }
+.wrow.mine:active { background: var(--card); }

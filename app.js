@@ -158,7 +158,11 @@ function witnessHtml(pub) {
       const by = S.players[chk.done.by]?.name || "someone";
       right = `<span class="verdict ${chk.done.r}">${chk.done.r === "done" ? "✅ +500" : "Caught! −500"}</span>`;
       const mineTick = chk.done.by === me.id;
-      return `<div class="wrow"><div class="wname">${esc(p.name)}<div class="wsub">witnessed by ${mineTick ? "you" : esc(by)}${mineTick ? ` · <button class="linkbtn" data-undo="${esc(id)}" data-pub="${pub}">undo</button>` : ""}</div></div>${right}</div>`;
+      const verb = chk.done.r === "done" ? "witnessed" : "caught";
+      // Your own verdict: tap the person's row again to undo it.
+      if (mineTick) return `<div class="wrow mine" role="button" tabindex="0" data-undo="${esc(id)}" data-pub="${pub}">
+        <div class="wname">${esc(p.name)}<div class="wsub">${verb} by you · tap to undo</div></div>${right}</div>`;
+      return `<div class="wrow"><div class="wname">${esc(p.name)}<div class="wsub">${verb} by ${esc(by)}</div></div>${right}</div>`;
     }
     if (!chk.ok) return `<div class="wrow off"><div class="wname">${esc(p.name)}<div class="wsub">${esc(chk.why)}</div></div></div>`;
     return `<div class="wrow"><div class="wname">${esc(p.name)}</div>
@@ -179,7 +183,8 @@ async function judge(pub, target) {
   const chk = witnessCheck(me.id, target, pub, S.players, S.witness);
   if (!chk.ok) return;
   const name = S.players[target].name;
-  if (!confirm(r === "done" ? `${name} COMPLETED the challenge?\n\n+${WITNESS_POINTS} points to ${name}` : `${name} FAILED the challenge?\n\n−${WITNESS_POINTS} points to ${name}`)) return;
+  // Caught! goes straight through (tap their row again to undo); completions still ask first.
+  if (r === "done" && !confirm(`${name} COMPLETED the challenge?\n\n+${WITNESS_POINTS} points to ${name}`)) return;
   try {
     await store.update("/", {
       [`witness/${pub}/${target}`]: { by: me.id, r, at: store.TS },
@@ -191,7 +196,7 @@ async function judge(pub, target) {
 async function undo(pub, target) {
   const w = S.witness?.[pub]?.[target];
   if (!w || w.by !== me.id) return;
-  if (!confirm(`Undo your verdict for ${S.players[target]?.name}?`)) return;
+  if (w.r === "done" && !confirm(`Undo your verdict for ${S.players[target]?.name}?`)) return;
   await store.update("/", { [`witness/${pub}/${target}`]: null, [`points/${target}/w${pub}`]: null });
 }
 
