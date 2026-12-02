@@ -24,11 +24,9 @@ export const STARTING_POINTS = 10000;
 // Witness challenges: each person can judge at most this many people per pub.
 export const WITNESS_MAX_PER_PUB = 2;
 
-// All-night rules (challenges set to "No witness required"): anyone can penalise a rule-breaker at any time.
-export const PENALTY_POINTS = 500;        // deducted per penalty
-export const PENALTY_IN_A_ROW = 3;        // a player can give this many penalties in a row...
-export const PENALTY_COOLDOWN_MIN = 10;   // ...then must wait this many minutes before the next
-export const PENALTY_SAME_RULE_MIN = 5;   // the same person can't be penalised for the same rule again within this many minutes (stops pile-ons)
+// All-night rules (challenges set to "No witness required"): the admin umpires them from the Points tab.
+export const UMPIRE_AMOUNTS = [100, 250, 500, 1000]; // point amounts the admin can pick from
+export const UMPIRE_DEFAULT = 500;                 // the one selected to start with
 
 // The real pubs, in planned order. Guests only ever see "Pub 1", "Pub 2"...
 // The admin page picks from this list when you arrive, and the final quiz uses these names.
@@ -50,7 +48,7 @@ export const PUB_LIST = [
 // Starting list of pubs. You can also edit names and challenges live from the admin page.
 // type: "challenge" or "quiz". For quiz pubs, round = which round in questions.js.
 // witness (challenge pubs): "complete" = witnesses tick off completions (+500), "fail" = witnesses catch failures (−500),
-//   "none" = no witness: an all-night rule, and anyone can penalise rule-breakers from the Penalties tab.
+//   "none" = no witness: an all-night rule; the admin umpires it and awards or deducts points from the Points tab.
 export const DEFAULT_PUBS = [
   { name: "Pub 1",  type: "challenge", witness: "complete", challenge: "Challenge for pub 1 goes here." },
   { name: "Pub 2",  type: "challenge", witness: "complete", challenge: "Challenge for pub 2 goes here." },

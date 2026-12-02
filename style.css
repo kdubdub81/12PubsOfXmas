@@ -271,3 +271,9 @@ nav.tabs button { white-space: nowrap; }
 .qe-opt b { width: 16px; }
 .qe-opt .qe-o { flex: 1; padding: 8px 10px; }
 .fin-preview { text-align: center; font-size: 13px; font-weight: 800; color: #1b1404; background: var(--gold); border-radius: 99px; padding: 6px 12px; align-self: center; }
+
+.segrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg { padding: 10px 0; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-weight: 700; }
+.seg.on { border-color: var(--gold); background: rgba(230,185,76,.18); color: var(--gold); }
+.plus { color: var(--good); font-weight: 800; }
+.minus { color: var(--bad); font-weight: 800; }

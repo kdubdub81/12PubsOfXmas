@@ -1,13 +1,13 @@
 import * as store from "./store.js";
-import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS, PUB_LIST, PENALTY_POINTS } from "./config.js";
+import { CRAWL_NAME, ADMIN_PIN_HASH, DEFAULT_PUBS, PUB_LIST, UMPIRE_AMOUNTS, UMPIRE_DEFAULT } from "./config.js";
 import { ROUNDS } from "./questions.js";
 import { playFinale } from "./finale.js";
-import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties } from "./common.js";
+import { esc, slug, toList, scoreboard, medal, pointsFor, LETTERS, witnessMode, scoreOrder, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, umpireCalls, ruleName } from "./common.js";
 
 const $app = document.getElementById("app");
 const S = {
   pubs: null, players: {}, points: {}, current: null, quiz: null, answers: {}, quizLog: {},
-  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 10, orderDuration: 180, round: Object.keys(ROUNDS)[0], loaded: false,
+  tab: "pubs", editing: null, addName: "", refocus: false, witness: {}, openPub: null, duration: 10, orderDuration: 180, round: Object.keys(ROUNDS)[0], umpRule: null, umpAmt: UMPIRE_DEFAULT, loaded: false,
 };
 // Quiz rounds: questions.js is the starting point; edits made on the Quiz tab are saved in the
 // database at quizLog/rounds/{round} and take over. (quizLog is used because the database rules already allow it.)
@@ -74,7 +74,7 @@ function render(force = false) {
   if (S.tab === "quiz" && S.qedit && !force) return;   // nor the question editor
   clearInterval(tick); tick = null;
   if (document.activeElement?.id === "addName") S.refocus = true;
-  const body = { pubs: pubsTab, quiz: quizTab, players: playersTab }[S.tab]();
+  const body = { pubs: pubsTab, quiz: quizTab, points: pointsTab, players: playersTab }[S.tab]();
   const z = S.quiz;
   $app.innerHTML = `
     <header class="top"><h1>${esc(CRAWL_NAME)} · Admin</h1>
@@ -83,6 +83,7 @@ function render(force = false) {
     <nav class="tabs">
       <button data-tab="pubs" class="${S.tab === "pubs" ? "on" : ""}">Pubs</button>
       <button data-tab="quiz" class="${S.tab === "quiz" ? "on" : ""}">Quiz${z?.status === "open" ? " 🔴" : ""}</button>
+      <button data-tab="points" class="${S.tab === "points" ? "on" : ""}">Points</button>
       <button data-tab="players" class="${S.tab === "players" ? "on" : ""}">Players</button>
     </nav>`;
   $app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => {
@@ -105,7 +106,7 @@ function pubsTab() {
         <h3>${esc(p.name)}
           ${p.type === "quiz" ? `<span class="tag quiz">Quiz · round ${esc(p.round)}</span>`
             : witnessMode(p) === "fail" ? '<span class="tag wfail">Witness fails −500</span>'
-            : witnessMode(p) === "none" ? `<span class="tag wnone">🌙 All-night rule · penalties −${PENALTY_POINTS}</span>` : '<span class="tag wdone">Witness completions +500</span>'}
+            : witnessMode(p) === "none" ? `<span class="tag wnone">🌙 All-night rule · you umpire</span>` : '<span class="tag wdone">Witness completions +500</span>'}
           ${p.unlocked ? '<span class="tag">Unlocked</span>' : '<span class="tag">🔒 Locked</span>'}
           ${S.current === i ? '<span class="tag here">Here</span>' : ""}</h3>
         <div class="challenge muted">${esc(p.challenge)}</div>
@@ -117,7 +118,7 @@ function pubsTab() {
           ${p.type === "quiz" ? `<button class="btn small ghost" data-act="goquiz" data-round="${esc(p.round)}">Run quiz →</button>` : ""}
         </div>
         ${p.type !== "quiz" && p.unlocked && witnessMode(p) !== "none" ? adminWitness(i) : ""}
-        ${witnessMode(p) === "none" && p.type !== "quiz" ? `<div class="muted" style="font-size:13px;margin-top:8px">${p.unlocked ? `Active. ${allPenalties(S.players).filter((x) => x.pub === i).length} penalties so far. See the Players tab for the log.` : "Becomes active when unlocked, and stays active for the rest of the night."}</div>` : ""}
+        ${witnessMode(p) === "none" && p.type !== "quiz" ? `<div class="muted" style="font-size:13px;margin-top:8px">${p.unlocked ? `Active all night. Award or deduct points from the <b>Points</b> tab (${umpireCalls(S.players).filter((x) => x.pub === i).length} calls so far).` : "Becomes active when unlocked, and stays active for the rest of the night. You umpire it from the Points tab."}</div>` : ""}
       </div>
     </div>`).join("") +
     `<div class="row"><button class="btn ghost small" data-act="addpub">+ Add pub</button></div>` + finaleCard();
@@ -153,7 +154,7 @@ function editForm(i) {
         <select id="ef-w">
           <option value="complete">Completions: witness ticks it off as done, +500 points</option>
           <option value="fail">Failures: witness catches them failing, −500 points</option>
-          <option value="none">No witness required: all-night rule, anyone can penalise rule-breakers −${PENALTY_POINTS} any time</option>
+          <option value="none">No witness required: all-night rule, you umpire it and award or deduct points from the Points tab</option>
         </select>
       </div>
       <label class="muted">Challenge / instructions (shown when unlocked)</label>
@@ -414,26 +415,12 @@ function playersTab() {
       <div class="score"><div class="rank">${medal(r.rank)}</div><div class="name">${esc(r.name)}</div><div class="pts">${r.total.toLocaleString()}</div>
         <button class="btn small ghost" data-act="adjust" data-id="${esc(r.id)}" title="Add or remove points">±</button></div>`).join("")
       : `<p class="muted" style="padding:14px;margin:0">—</p>`}</div>
-    ${penaltyLog()}
     <h2>Danger zone</h2>
     <div class="card"><p class="muted" style="margin-top:0"><b>Reset All</b> wipes all people, scores, verdicts, quiz progress and real pub names, and re-locks every pub. Your pub challenges and quiz setup are kept.</p>
       <div class="row wrapr"><button class="btn danger" data-act="resetall">Reset All</button>
       <button class="btn ghost small" data-act="logout">Log out of admin</button></div>
       <div class="row" style="margin-top:14px"><button class="btn ghost small" data-act="restorepubs" style="font-size:13px;padding:6px 10px">Restore default pubs</button>
       <span class="muted" style="font-size:12px">Replaces your pub challenges with the originals.</span></div></div>`;
-}
-
-// ---------- all-night penalties log ----------
-function penaltyLog() {
-  const list = allPenalties(S.players).reverse();
-  if (!list.length) return "";
-  const pubs = toList(S.pubs);
-  const t = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return `<h2>Penalties · ${list.length}</h2>
-    <div class="card" style="padding:0;overflow:hidden">${list.map((x) => `
-      <div class="score"><div class="name">${esc(S.players[x.t]?.name || "?")} <span class="muted" style="font-weight:400">−${PENALTY_POINTS}</span>
-        <div class="wsub">Pub ${x.pub + 1} rule · by ${esc(S.players[x.by]?.name || "?")} · ${t(x.at)}</div></div>
-        <button class="btn small ghost" data-act="clearpen" data-by="${esc(x.by)}" data-id="${esc(x.id)}" title="Clear penalty">✕</button></div>`).join("")}</div>`;
 }
 
 async function addPerson(name) {
@@ -583,6 +570,38 @@ async function qeditAct(a, d) {
   }
 }
 
+// ---------- points (umpire for all-night rules) ----------
+function pointsTab() {
+  const pubs = toList(S.pubs);
+  const rules = pubs.map((p, i) => ({ p, i })).filter(({ p }) => p && p.unlocked && p.type !== "quiz" && witnessMode(p) === "none");
+  if (S.umpRule !== null && S.umpRule !== -1 && !rules.some((r) => r.i === S.umpRule)) S.umpRule = null;
+  if (S.umpRule === null && rules.length === 1) S.umpRule = rules[0].i;
+  const ruleBtns = rules.map(({ p, i }) => `<button class="rulebtn ${S.umpRule === i ? "on" : ""}" data-act="umprule" data-r="${i}">
+      <b>Pub ${i + 1}</b><span>${esc(p.challenge)}</span></button>`).join("") +
+    `<button class="rulebtn ${S.umpRule === -1 ? "on" : ""}" data-act="umprule" data-r="other"><b>Other</b><span>A bonus or penalty that isn't one of the rules</span></button>`;
+  const amt = UMPIRE_AMOUNTS.map((v) => `<button class="seg ${S.umpAmt === v ? "on" : ""}" data-act="umpamt" data-v="${v}">${v.toLocaleString()}</button>`).join("");
+  const rows = scoreboard(S.players, S.points);
+  const byName = [...rows].sort((a, b) => a.name.localeCompare(b.name));
+  const ready = S.umpRule !== null;
+  const people = byName.length ? byName.map((r) => `<div class="score"><div class="name">${esc(r.name)}<div class="wsub">${r.total.toLocaleString()} points</div></div>
+      <button class="jbtn fail" data-act="ump" data-sign="-1" data-id="${esc(r.id)}" ${ready ? "" : "disabled"}>−${S.umpAmt.toLocaleString()}</button>
+      <button class="jbtn done" data-act="ump" data-sign="1" data-id="${esc(r.id)}" ${ready ? "" : "disabled"}>+${S.umpAmt.toLocaleString()}</button></div>`).join("")
+    : `<p class="muted" style="padding:14px;margin:0">No one yet. Add people on the Players tab.</p>`;
+  const t = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const calls = umpireCalls(S.players);
+  const log = calls.map((x) => `<div class="score"><div class="name">${esc(S.players[x.who]?.name || "?")}
+      <span class="${x.pts > 0 ? "plus" : "minus"}">${x.pts > 0 ? "+" : "−"}${Math.abs(x.pts).toLocaleString()}</span>
+      <div class="wsub">${esc(ruleName(pubs, x.pub))} · ${t(x.at)}</div></div>
+      <button class="btn small ghost" data-act="clearcall" data-id="${esc(x.who)}" data-c="${esc(x.id)}" title="Undo">✕</button></div>`).join("");
+  return `<p class="muted" style="margin-top:0">You're the umpire for the all-night rules. Pick the rule, the amount, then tap <b>−</b> or <b>+</b> next to the person. Everyone sees your calls on their scoreboard.</p>
+    <h3 style="margin:0 0 8px">Rule</h3><div class="rules">${ruleBtns}</div>
+    ${rules.length ? "" : `<p class="muted" style="font-size:14px">No all-night rules are active yet. Set a pub's witness option to <b>No witness required</b> and unlock it.</p>`}
+    <h3 style="margin:16px 0 8px">Amount</h3><div class="segrow">${amt}</div>
+    <h3 style="margin:16px 0 8px">Who?</h3>${ready ? "" : `<p class="muted" style="font-size:14px;margin-top:0">Pick a rule above first.</p>`}
+    <div class="card" style="padding:0;overflow:hidden">${people}</div>
+    ${log ? `<h2>Your calls · ${calls.length}</h2><div class="card" style="padding:0;overflow:hidden">${log}</div>` : ""}`;
+}
+
 // ---------- final results ----------
 function finaleCard() {
   const f = S.quizLog?.finale;
@@ -626,7 +645,7 @@ async function act(a, d) {
     case "seed": await store.set("pubs", DEFAULT_PUBS.map((p) => ({ ...p, unlocked: false }))); break;
     case "arrive": {
       const upd = { [`pubs/${i}/unlocked`]: true, current: i };
-      if (!pubs[i].unlocked) upd[`pubs/${i}/unlockedAt`] = store.TS; // resets everyone's penalty cooldown
+      if (!pubs[i].unlocked) upd[`pubs/${i}/unlockedAt`] = store.TS; // when the pub was reached
       let picked = pubs[i].real;
       if (!picked) { picked = suggestReal(pubs, i); if (picked) upd[`pubs/${i}/real`] = picked; }
       await store.update("/", upd);
@@ -663,18 +682,26 @@ async function act(a, d) {
       if (n) await store.set(`points/${d.id}/manual_${Date.now()}`, Math.round(n));
       break;
     }
-    case "clearpen": {
-      const x = S.players[d.by]?.pens?.[d.id];
+    case "umprule": S.umpRule = d.r === "other" ? -1 : Number(d.r); render(); break;
+    case "umpamt": S.umpAmt = Number(d.v); render(); break;
+    case "ump": {
+      const pts = Number(d.sign) * S.umpAmt, who = d.id;
+      if (S.umpRule === null) return toast("Pick the rule first");
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await store.update("/", { [`players/${who}/calls/${id}`]: { pts, pub: S.umpRule, at: store.TS }, [`points/${who}/call_${id}`]: pts });
+      toast(`${S.players[who]?.name} ${pts > 0 ? "+" : "−"}${Math.abs(pts).toLocaleString()}`); break;
+    }
+    case "clearcall": {
+      const x = S.players[d.id]?.calls?.[d.c];
       if (!x) return;
-      if (!confirm(`Clear this penalty? ${S.players[x.t]?.name || "They"} get ${PENALTY_POINTS} points back.`)) return;
-      await store.update("/", { [`players/${d.by}/pens/${d.id}`]: null, [`points/${x.t}/pen_${d.id}`]: null });
-      toast("Penalty cleared"); break;
+      if (!confirm(`Undo ${S.players[d.id]?.name}'s ${x.pts > 0 ? "+" : "−"}${Math.abs(x.pts)}?`)) return;
+      await store.update("/", { [`players/${d.id}/calls/${d.c}`]: null, [`points/${d.id}/call_${d.c}`]: null });
+      toast("Undone"); break;
     }
     case "kick": {
       const p = S.players[d.id];
-      if (!confirm(`Remove ${p?.name}? Their points, and any penalties they gave, are removed too.`)) return;
+      if (!confirm(`Remove ${p?.name}? Their points are removed too.`)) return;
       const upd = { [`players/${d.id}`]: null, [`points/${d.id}`]: null };
-      Object.entries(p?.pens || {}).forEach(([pid, x]) => { if (x?.t && x.t !== d.id) upd[`points/${x.t}/pen_${pid}`] = null; });
       if (p?.partner && p.partner !== "none" && S.players[p.partner]) upd[`players/${p.partner}/partner`] = null;
       await store.update("/", upd); break;
     }

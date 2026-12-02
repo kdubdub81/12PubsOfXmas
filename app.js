@@ -1,14 +1,14 @@
 import * as store from "./store.js";
 import { playFinale } from "./finale.js";
-import { CRAWL_NAME, WITNESS_MAX_PER_PUB, PENALTY_POINTS, PENALTY_IN_A_ROW, PENALTY_COOLDOWN_MIN } from "./config.js";
-import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, allPenalties, penaltyStatus, penaltyCheck, lastUnlockAt } from "./common.js";
+import { CRAWL_NAME, WITNESS_MAX_PER_PUB } from "./config.js";
+import { esc, toList, scoreboard, medal, LETTERS, witnessCheck, witnessMode, WITNESS_POINTS, ORDER_POINTS_EACH, ORDER_PERFECT_BONUS, umpireCalls, ruleName } from "./common.js";
 
 document.title = CRAWL_NAME;
 const $app = document.getElementById("app");
 const $quiz = document.getElementById("quiz");
 const $fin = document.getElementById("finale");
 
-const S = { pubs: null, players: null, points: null, current: null, quiz: null, witness: {}, myAnswer: null, tab: "pubs", open: {}, penRule: null, finale: null, loaded: false };
+const S = { pubs: null, players: null, points: null, current: null, quiz: null, witness: {}, myAnswer: null, tab: "pubs", open: {}, finale: null, loaded: false };
 let me = JSON.parse(localStorage.getItem("crawl_me") || "null");
 let answerUnsub = null, answerKey = null, tick = null;
 
@@ -91,9 +91,8 @@ function render() {
   if (!mine.partner) { renderPartner(); return; }
 
   const pubs = toList(S.pubs);
-  const rules = activeRules(pubs);
-  if (S.tab === "pens" && !rules.length) S.tab = "pubs";
-  const body = S.tab === "pubs" ? pubsHtml(pubs) : S.tab === "pens" ? pensHtml(rules) : scoresHtml();
+  if (S.tab === "pens") S.tab = "pubs";
+  const body = S.tab === "pubs" ? pubsHtml(pubs) : scoresHtml();
   const partner = mine.partner !== "none" ? S.players[mine.partner]?.name : null;
   $app.innerHTML = `
     <header class="top">
@@ -104,7 +103,6 @@ function render() {
     ${body}
     <nav class="tabs">
       <button data-tab="pubs" class="${S.tab === "pubs" ? "on" : ""}">Pubs</button>
-      ${rules.length ? `<button data-tab="pens" class="${S.tab === "pens" ? "on" : ""}">🚨 Penalties</button>` : ""}
       <button data-tab="scores" class="${S.tab === "scores" ? "on" : ""}">Scoreboard</button>
     </nav>`;
   $app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); }));
@@ -113,9 +111,6 @@ function render() {
   }));
   $app.querySelectorAll("[data-judge]").forEach((b) => (b.onclick = () => judge(Number(b.dataset.pub), b.dataset.judge)));
   $app.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = () => undo(Number(b.dataset.pub), b.dataset.undo)));
-  $app.querySelectorAll("[data-rule]").forEach((b) => (b.onclick = () => { S.penRule = Number(b.dataset.rule); render(); }));
-  $app.querySelectorAll("[data-pen]").forEach((b) => (b.onclick = () => penalise(S.penRule, b.dataset.pen)));
-  $app.querySelectorAll("[data-unpen]").forEach((b) => (b.onclick = () => unpenalise(b.dataset.unpen)));
   document.getElementById("replayFinale")?.addEventListener("click", () => { localStorage.removeItem("crawl_finale_seen"); renderFinale(true); });
   document.getElementById("leave").onclick = () => {
     if (!confirm("Switch to a different name on this phone?")) return;
@@ -145,7 +140,7 @@ function pubsHtml(pubs) {
           <h3>${esc(p.name)}${here ? '<span class="tag here">You are here</span>' : ""}${quiz && unlocked ? '<span class="tag quiz">Quiz</span>' : ""}</h3>
           ${unlocked
             ? `<div class="challenge">${esc(p.challenge)}</div>
-               ${quiz ? "" : witnessMode(p) === "none" ? `<div class="allnight">🌙 All-night rule. Catch someone breaking it? Go to <button class="linkbtn" data-tab="pens">🚨 Penalties</button> (−${PENALTY_POINTS}).</div>` : `<button class="witness-toggle" data-toggle="${i}">
+               ${quiz ? "" : witnessMode(p) === "none" ? `<div class="allnight">🌙 All-night rule. The admin is the umpire: tell them if you catch someone breaking it.</div>` : `<button class="witness-toggle" data-toggle="${i}">
                   ${isOpen(i) ? "▾" : "▸"} ${witnessMode(p) === "fail" ? "Witness failures" : "Witness completions"} <span class="muted">(${judged}/${total} judged)</span></button>
                   ${isOpen(i) ? witnessHtml(i) : ""}`}`
             : `<div class="muted">🔒 Challenge unlocks when you get there</div>`}
@@ -212,102 +207,20 @@ function scoresHtml() {
           <div class="name">${esc(r.name)}</div>
           <div class="pts">${r.total.toLocaleString()}</div>
         </div>`).join("")}
-    </div>`;
+    </div>
+    ${umpireLog()}`;
 }
 
-// ---------- all-night penalties ----------
-const activeRules = (pubs) => pubs.map((p, i) => ({ p, i })).filter(({ p }) => p && p.unlocked && p.type !== "quiz" && witnessMode(p) === "none");
-const ago = (ms) => (ms < 60000 ? "just now" : ms < 3600000 ? `${Math.round(ms / 60000)} min ago` : `${Math.floor(ms / 3600000)} h ${Math.round((ms % 3600000) / 60000)} min ago`);
-const shortRule = (p, i) => `Pub ${i + 1}: ${String(p?.challenge || "").split(/[:.!\n]/)[0].slice(0, 40)}`;
-
-function pensHtml(rules) {
-  const now = store.serverNow();
-  if (S.penRule === null || !rules.some((r) => r.i === S.penRule)) S.penRule = rules.length === 1 ? rules[0].i : null;
-  const st = penaltyStatus(me.id, S.players, now, lastUnlockAt(toList(S.pubs)));
-  const status = st.left > 0
-    ? `<div class="penstat">You can give <b>${st.left}</b> more penalt${st.left === 1 ? "y" : "ies"} in a row, then it's a ${PENALTY_COOLDOWN_MIN}-minute break. Your count resets when the next pub is unlocked.</div>`
-    : `<div class="penstat cool">⏳ You've given ${PENALTY_IN_A_ROW} in a row. Next penalty in <b id="cooldown">${fmtLeft(st.until - now)}</b>, or as soon as the next pub is unlocked.</div>`;
-  const ruleBtns = rules.map(({ p, i }) => `<button class="rulebtn ${S.penRule === i ? "on" : ""}" data-rule="${i}">
-      <b>Pub ${i + 1}</b><span>${esc(p.challenge)}</span></button>`).join("");
-  let people = "";
-  if (S.penRule !== null) {
-    people = Object.entries(S.players).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, p]) => {
-      const chk = penaltyCheck(me.id, id, S.penRule, S.players, now);
-      if (!chk.ok) return `<div class="wrow off"><div class="wname">${esc(p.name)}<div class="wsub">${esc(chk.why)}</div></div></div>`;
-      return `<div class="wrow"><div class="wname">${esc(p.name)}</div>
-        <button class="jbtn fail" data-pen="${esc(id)}" ${st.left > 0 ? "" : "disabled"}>🚨 −${PENALTY_POINTS}</button></div>`;
-    }).join("");
-    people = `<h3 style="margin:16px 0 8px">Who broke it?</h3><div class="wlist">${people}</div>`;
-  }
+// The admin's calls on the all-night rules, newest first.
+function umpireLog() {
+  const calls = umpireCalls(S.players).slice(0, 30);
+  if (!calls.length) return "";
   const pubs = toList(S.pubs);
-  const log = allPenalties(S.players).reverse().slice(0, 25).map((x) => {
-    const mine = x.by === me.id;
-    return `<div class="wrow"><div class="wname">${esc(S.players[x.t]?.name || "?")} <span class="muted" style="font-weight:400">−${PENALTY_POINTS}</span>
-      <div class="wsub">${esc(shortRule(pubs[x.pub], x.pub))} · by ${mine ? "you" : esc(S.players[x.by]?.name || "?")} · ${ago(now - x.at)}${mine ? ` · <button class="linkbtn" data-unpen="${esc(x.id)}">undo</button>` : ""}</div></div></div>`;
-  }).join("");
-  return `<h2 style="margin:0 0 6px">🚨 Penalties</h2>
-    <p class="muted" style="margin:0 0 10px;font-size:14px">Catch someone breaking an all-night rule? Pick the rule, then the person: −${PENALTY_POINTS} to them. You can't penalise yourself, your partner, or the same person twice in a row.</p>
-    ${status}
-    <h3 style="margin:16px 0 8px">Which rule?</h3><div class="rules">${ruleBtns}</div>
-    ${people}
-    ${log ? `<h3 style="margin:18px 0 8px">Recent penalties</h3><div class="wlist">${log}</div>` : ""}`;
-}
-
-function fmtLeft(ms) { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
-
-// Keep the cooldown countdown ticking, and redraw when it ends.
-setInterval(() => {
-  if (S.tab !== "pens" || !me || !S.players) return;
-  const el = document.getElementById("cooldown"); if (!el) return;
-  const st = penaltyStatus(me.id, S.players, store.serverNow(), lastUnlockAt(toList(S.pubs)));
-  if (st.left > 0) render(); else el.textContent = fmtLeft(st.until - store.serverNow());
-}, 1000);
-
-let penalising = false;
-async function penalise(pub, target) {
-  if (penalising || pub === null) return;
-  const now = store.serverNow();
-  const st = penaltyStatus(me.id, S.players, now, lastUnlockAt(toList(S.pubs))), chk = penaltyCheck(me.id, target, pub, S.players, now);
-  if (st.left <= 0 || !chk.ok) { render(); return; }
-  const name = S.players[target]?.name;
-  if (!confirm(`Penalise ${name} −${PENALTY_POINTS} for breaking the Pub ${pub + 1} rule?`)) return;
-  penalising = true;
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  try {
-    await store.update("/", {
-      [`players/${me.id}/pens/${id}`]: { t: target, pub, at: store.TS },
-      [`points/${target}/pen_${id}`]: -PENALTY_POINTS,
-    });
-  } catch (e) { alert(`That didn't save: ${e?.message || e}`); }
-  penalising = false;
-}
-
-async function unpenalise(id) {
-  const x = S.players?.[me.id]?.pens?.[id];
-  if (!x) return;
-  if (!confirm(`Undo your penalty on ${S.players[x.t]?.name || "them"}? They get the ${PENALTY_POINTS} points back.`)) return;
-  await store.update("/", { [`players/${me.id}/pens/${id}`]: null, [`points/${x.t}/pen_${id}`]: null });
-}
-
-// ---------- leaderboard after each quiz reveal ----------
-// Compares everyone's place now with their place before this question's points.
-function ladderHtml(qid) {
-  const points = S.points || {};
-  const without = {};
-  Object.entries(points).forEach(([pid, pts]) => { const { [qid]: _, ...rest } = pts || {}; without[pid] = rest; });
-  const before = Object.fromEntries(scoreboard(S.players, without).map((r) => [r.id, r.rank]));
-  const rows = scoreboard(S.players, points);
-  if (!rows.length) return "";
-  return `<div class="ladder"><h3>Leaderboard</h3>
-    <div class="card" style="padding:0;overflow:hidden">${rows.map((r) => {
-      const gained = Number(points[r.id]?.[qid]) || 0;
-      const move = (before[r.id] ?? r.rank) - r.rank;
-      const arrow = move > 0 ? `<span class="move up">▲${move}</span>` : move < 0 ? `<span class="move down">▼${-move}</span>` : `<span class="move same">–</span>`;
-      return `<div class="score ${r.id === me.id ? "me" : ""}">
-        <div class="rank">${medal(r.rank)}</div>${arrow}
-        <div class="name">${esc(r.name)}${gained ? ` <span class="gain">+${gained.toLocaleString()}</span>` : ""}</div>
-        <div class="pts">${r.total.toLocaleString()}</div></div>`;
-    }).join("")}</div></div>`;
+  const t = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `<h3 style="margin:18px 0 8px">⚖️ Umpire's calls</h3>
+    <div class="card" style="padding:0;overflow:hidden">${calls.map((x) => `<div class="score ${x.who === me.id ? "me" : ""}">
+      <div class="name">${esc(S.players[x.who]?.name || "?")} <span class="${x.pts > 0 ? "plus" : "minus"}">${x.pts > 0 ? "+" : "−"}${Math.abs(x.pts).toLocaleString()}</span>
+      <div class="wsub">${esc(ruleName(pubs, x.pub))} · ${t(x.at)}</div></div></div>`).join("")}</div>`;
 }
 
 // ---------- final results: podium presentation (finale.js) ----------
